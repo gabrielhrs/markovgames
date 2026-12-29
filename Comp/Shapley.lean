@@ -46,14 +46,15 @@ open Csg
 
 namespace DiscountedCsgQ
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-- The discounted stage game at `s` against continuation `v`, with rational entries: the immediate
     reward plus `l` times the rational one-step expectation. The computable counterpart of
     `Csg.DiscountedCSG.shapleyGame`, and a `MatrixGameQ`, so `Comp/Search.lean`'s machinery applies
     to it directly. -/
-def shapleyGameQ (G : DiscountedCsgQ S A1 A2) (s : S) (v : S → ℚ) : MatrixGameQ A1 A2 where
+def shapleyGameQ (G : DiscountedCsgQ S A1 A2) (s : S) (v : S → ℚ) : MatrixGameQ (A1 s) (A2 s) where
   A a1 a2 := G.toCsgQ.r s a1 a2 + G.l * G.toCsgQ.expectQ s a1 a2 v
 
 /-- The entries of the two stage games agree under the cast: the real operator's payoff at a joint
@@ -64,7 +65,7 @@ def shapleyGameQ (G : DiscountedCsgQ S A1 A2) (s : S) (v : S → ℚ) : MatrixGa
     `extends` (`toDiscountedCSG`'s `toCSG`, and that structure's `r`) all reduce definitionally, but
     `rw` will not fire against them until they do. -/
 theorem shapleyGameQ_A_cast (G : DiscountedCsgQ S A1 A2) (h : G.WellFormed) (s : S) (v : S → ℚ)
-    (a1 : A1) (a2 : A2) :
+    (a1 : A1 s) (a2 : A2 s) :
     ((G.toDiscountedCSG h).shapleyGame s (fun s' => ((v s' : ℚ) : ℝ))).A a1 a2
       = ((G.shapleyGameQ s v).toMatrixGame).A a1 a2 := by
   change ((G.toCsgQ.r s a1 a2 : ℚ) : ℝ)
@@ -97,8 +98,8 @@ theorem shapleyGameQ_value (G : DiscountedCsgQ S A1 A2) (h : G.WellFormed) (s : 
     This is the statement an executable iteration rests on: run the search per state with `#eval`,
     read off the numbers, and each one is pinned to the specification by this theorem. -/
 theorem shapley_eq_of_find (G : DiscountedCsgQ S A1 A2) (h : G.WellFormed)
-    {As1 : List A1} {As2 : List A2} {v : S → ℚ} {s : S}
-    {t : ℚ} {p : A1 → ℚ} {q : A2 → ℚ}
+    {v : S → ℚ} {s : S} {As1 : List (A1 s)} {As2 : List (A2 s)}
+    {t : ℚ} {p : A1 s → ℚ} {q : A2 s → ℚ}
     (hf : (G.shapleyGameQ s v).findValueCert As1 As2 = some (t, p, q)) :
     (G.toDiscountedCSG h).shapley (fun s' => ((v s' : ℚ) : ℝ)) s = ((t : ℚ) : ℝ) := by
   change ((G.toDiscountedCSG h).shapleyGame s (fun s' => ((v s' : ℚ) : ℝ))).value = ((t : ℚ) : ℝ)

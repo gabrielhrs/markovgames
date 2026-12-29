@@ -110,7 +110,7 @@ def htTarget : Finset (Fin ht.nStates) := {4}
 
 /-! ## The stall, and the sets the search deflates -/
 
-#eval ht.gRegionTr ht_shape (Finset.univ \ htTarget)
+#eval Qual.gRegion (ht.supportOf ht_shape) (Finset.univ \ htTarget)
 -- expect: {5}    the set `htAvoid` below
 
 /-- Where the row player can surely keep the play away from home: wet, and nowhere else. -/
@@ -129,11 +129,11 @@ def htNaive : ReachRun where
 /-- **The upper iteration does not move.** One exact step of the reachability operator from
     `(1, 1, 1, 1, 1, 0)` returns it. -/
 theorem ht_naive_stalls :
-    ht.ReachStepEn ht_shape htTarget (htNaive.val 0) (htNaive.val 1) (htNaive.row 0)
+    ht.ReachStepEn htTarget (htNaive.val 0) (htNaive.val 1) (htNaive.row 0)
       (htNaive.col 0) := by
   decide +kernel
 
-#eval ht.closedComps ht_shape (ht.nStates + 1) ((Finset.univ \ htTarget) \ htAvoid)
+#eval ht.closedComps (ht.nStates + 1) ((Finset.univ \ htTarget) \ htAvoid)
 -- expect: [{2, 1}, {3}]    the two hiding places in sequence, and the lone one
 
 /-! ## The upper vector, by search -/

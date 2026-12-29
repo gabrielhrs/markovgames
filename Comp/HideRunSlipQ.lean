@@ -103,7 +103,7 @@ def hrsTarget : Finset (Fin hrs.nStates) := {1}
 
 /-! ## The stall -/
 
-#eval hrs.gRegionTr hrs_shape (Finset.univ \ hrsTarget)
+#eval Qual.gRegion (hrs.supportOf hrs_shape) (Finset.univ \ hrsTarget)
 -- expect: {2}    the set `hrsAvoid` below
 
 /-- Where the row player can surely keep the play away from home: wet, and nowhere else. -/
@@ -122,7 +122,7 @@ def hrsNaive : ReachRun where
 /-- **The upper iteration does not move.** One exact step of the reachability operator from
     `(1, 1, 0)` returns `(1, 1, 0)`. -/
 theorem hrs_naive_stalls :
-    hrs.ReachStepEn hrs_shape hrsTarget (hrsNaive.val 0) (hrsNaive.val 1) (hrsNaive.row 0)
+    hrs.ReachStepEn hrsTarget (hrsNaive.val 0) (hrsNaive.val 1) (hrsNaive.row 0)
       (hrsNaive.col 0) := by
   decide +kernel
 

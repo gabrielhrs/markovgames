@@ -10,10 +10,8 @@ import Comp.ModelDataQualitative
 
 **Status: confirmed by a clean `lake build`.**
 
-`Comp/LeakyGateQ.lean` and `Comp/HideOrRunDataQ.lean` enable every action in every state, so for
-them a state's enabled set is the whole namespace, padding never selects anything, and the narrowed
-operators of `Comp/ModelDataQualitative.lean` range over exactly what the dense ones do. This model
-is the one where they do not:
+`Comp/LeakyGateQ.lean` and `Comp/HideOrRunDataQ.lean` enable every action in every state. In this
+model the action sets differ from state to state:
 
 * three row actions and three column actions globally, and no state enables all of both;
 * state `0` enables two of each, state `1` one row action and all three column actions, state `2`
@@ -40,13 +38,10 @@ So the two reachability modes separate at the stand-off, as they do in
 `Comp/HideOrRunDataQ.lean` -- here with a fractional weight in the kernel, action sets that differ
 from state to state, and a terminal state.
 
-**What padding looks like.** At the stand-off the row action `1` is disabled, and the kernel a
-`CSG` needs is total, so `1` is read as the action of the state's first listed transition, which
-is `2`. `ragged_aSet_standoff` and `ragged_lw_standoff` show the dense operators carrying `1`
-wherever they carry `2`; `ragged_aTr_standoff` and `ragged_lwTr_standoff` show the narrowed ones
-returning the enabled part of the same sets. The entry points run the narrowed loops, and
-`ModelData.gRegionTr_eq`, `afRegionTr_eq` and `lfRegionTr_eq` are why the regions are the dense
-ones.
+**The stand-off's own actions.** At state `0` the row player has the actions `0` and `2` and no
+other, and the game the model denotes has exactly those there. `ragged_aSet_standoff` and
+`ragged_lw_standoff` compute, over those two, the row actions safe for `{0, 1, 2}` and the result
+of the innermost climb.
 -/
 
 -- `#eval` runs compiled code, which is how this library computes; see `Comp/Search.lean`.
@@ -110,25 +105,22 @@ theorem ragged_stochastic : ragged.Stochastic := by
 theorem ragged_wf : ragged.toCsgQ.WellFormed :=
   ragged.wellFormed ragged_shape ragged_stochastic
 
-/-! ## Enabled actions, padding, and the terminal state -/
+/-! ## Enabled actions and the terminal state -/
 
-#eval ragged.enabled1 ragged_shape 0
+#eval ragged.keys1 0
 -- expect: {2, 0}      wait and run, in the order the transitions list them
 
-#eval ragged.enabled2 ragged_shape 0
+#eval ragged.keys2 0
 -- expect: {1, 2}      throw and wait
 
-#eval ragged.enabled1 ragged_shape 3
+#eval ragged.keys1 3
 -- expect: {0}         the sink's supplied self-loop is on the joint action (0, 0)
 
-#eval ragged.supportOf ragged_shape 0 2 1
+#eval ragged.succTable 0 2 1
 -- expect: {0, 1}      waiting out a throw: the coin
 
-#eval ragged.supportOf ragged_shape 0 1 0
--- expect: {0, 1}      both actions disabled; read as (2, 1), the first transition's
-
-#eval ragged.supportOf ragged_shape 3 2 1
--- expect: {3}         the sink, whatever is played
+#eval ragged.succTable 3 0 0
+-- expect: {3}         the sink
 
 /-! ## The regions -/
 
@@ -142,20 +134,14 @@ def raggedTarget : Finset (Fin ragged.nStates) := {1}
 /-- The almost-sure region: the goal, and the state from which the row player walks to it. -/
 def raggedAlmost : Finset (Fin ragged.nStates) := {1, 2}
 
-#eval ragged.gRegionTr ragged_shape raggedLive
+#eval Qual.gRegion (ragged.supportOf ragged_shape) raggedLive
 -- expect: {0, 1, 2}
 
-#eval ragged.gRegionTr ragged_shape {0, 1}
+#eval Qual.gRegion (ragged.supportOf ragged_shape) {0, 1}
 -- expect: ∅           the goal leaks to state 2, and then the stand-off cannot be held either
 
-#eval ragged.afRegionTr ragged_shape raggedTarget
--- expect: {2, 1}
-
-#eval ragged.lfRegionTr ragged_shape raggedTarget
--- expect: {0, 2, 1}
-
 #eval Qual.afRegion (ragged.supportOf ragged_shape) raggedTarget
--- expect: {2, 1}      the dense loops, over all nine joint actions at every state
+-- expect: {2, 1}
 
 #eval Qual.lfRegion (ragged.supportOf ragged_shape) raggedTarget
 -- expect: {0, 2, 1}
@@ -169,7 +155,7 @@ theorem ragged_answers_safe :
     ragged.toCsgQ.Answers ragged_wf (Objective.sureSafe raggedLive)
       (Answer.region raggedLive) :=
   ragged.answers_sureSafe_of_fix ragged_shape ragged_stochastic ragged_nonzero raggedLive
-    raggedLive (by decide)
+    raggedLive (by decide +kernel)
 
 /-! ## Almost-sure and limit-sure reachability -/
 
@@ -179,7 +165,7 @@ theorem ragged_answers_AF :
     ragged.toCsgQ.Answers ragged_wf (Objective.almostReach raggedTarget)
       (Answer.region raggedAlmost) :=
   ragged.answers_almostReach_of_fix ragged_shape ragged_stochastic ragged_nonzero raggedTarget
-    raggedAlmost (by decide)
+    raggedAlmost (by decide +kernel)
 
 /-- **The value-1 set**: the stand-off as well. Running with small probability arrives with
     probability as close to one as desired. -/
@@ -187,7 +173,7 @@ theorem ragged_answers_LF :
     ragged.toCsgQ.Answers ragged_wf (Objective.limitReach raggedTarget)
       (Answer.region raggedLive) :=
   ragged.answers_limitReach_of_fix ragged_shape ragged_stochastic ragged_nonzero raggedTarget
-    raggedLive (by decide)
+    raggedLive (by decide +kernel)
 
 /-- **The separation, on a model with per-state action sets.** The stand-off is a value-1 state
     from which no strategy reaches the goal almost surely. -/
@@ -204,28 +190,21 @@ theorem ragged_separation :
     simp only [Fin.isValue, SetLike.mem_coe]
     decide
 
-/-! ## The two families, side by side at the stand-off
+/-! ## The operators at the stand-off
 
-The row actions safe for `{0, 1, 2}` at state `0`, and the innermost `μW` climb's result there,
-computed both ways. The dense sets contain the disabled action `1` exactly when they contain `2`,
-its representative -- pad-saturation, on an instance -- and the narrowed sets are their
-intersections with `enabled1 0 = {0, 2}`. -/
+The row actions safe for `{0, 1, 2}` at state `0`, and the result of the innermost `μW` climb
+there. Both are sets of the stand-off's own row actions, `0` and `2`. -/
 
-/-- Dense: waiting is safe, and the disabled action `1` is carried along with it. -/
+/-- Waiting, action `2`, is the one safe row action. -/
 theorem ragged_aSet_standoff :
-    Qual.aSet (ragged.supportOf ragged_shape) ∅ raggedLive 0 = {1, 2} := by decide
+    ((Qual.aSet (ragged.supportOf ragged_shape) 0 ∅ raggedLive).image
+      fun a : ragged.Act1 0 => a.1) = {2} := by
+  decide +kernel
 
-/-- Narrowed: waiting is safe. -/
-theorem ragged_aTr_standoff : ragged.aTr ragged_shape ∅ raggedLive 0 = {2} := by decide
-
-/-- Dense: the climb ends at the whole namespace, running having joined once the throw is
-    answered. -/
+/-- The climb ends at both actions, running having joined once the throw is answered. -/
 theorem ragged_lw_standoff :
-    Qual.lw (ragged.supportOf ragged_shape) raggedTarget raggedLive 0 = Finset.univ := by decide
-
-/-- Narrowed: it ends at the two actions the state enables. -/
-theorem ragged_lwTr_standoff :
-    ragged.lwTr ragged_shape raggedTarget raggedLive 0 = {0, 2} := by decide
+    Qual.lw (ragged.supportOf ragged_shape) raggedTarget raggedLive 0 = Finset.univ := by
+  decide +kernel
 
 end Ragged
 

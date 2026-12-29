@@ -31,7 +31,7 @@ its own ambient lattice. `Set.le_eq_subset` is a `rfl` in this Mathlib version (
 below with no explicit conversion lemma needed.
 
 Sure mode needs no probabilistic representation at all: it works directly off `CSG`'s own
-`K : S → A1 → A2 → PMF S` via `PMF.support` (`p.support ⊆ x` is exactly "probability 1 of landing
+`K s : A1 s → A2 s → PMF S` via `PMF.support` (`p.support ⊆ x` is exactly "probability 1 of landing
 in `x`," confirmed directly against `Mathlib/Probability/ProbabilityMassFunction/Basic.lean`'s own
 `toMeasure_apply_eq_one_iff : p.toMeasure s = 1 ↔ p.support ⊆ s`), and every fixed-point shape
 below already exists almost verbatim elsewhere in this project.
@@ -50,8 +50,9 @@ below already exists almost verbatim elsewhere in this project.
 namespace Csg
 namespace CSG
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 variable (C : CSG S A1 A2)
 
 /-! ## Sure mode: no probability, just support-level certainty -/

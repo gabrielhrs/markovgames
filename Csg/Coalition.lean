@@ -124,13 +124,15 @@ variable (G : NCSG S Players A)
 
 /-- Reduce to a two-player `CSG` with `C` as the row/minimising side and its complement as the
     column/maximising side -- i.e. `⟨⟨C⟩⟩ P_min`. -/
-noncomputable def reduceMin : CSG S (CoalitionAction A C) (ComplementAction A C) where
+noncomputable def reduceMin :
+    CSG S (fun _ => CoalitionAction A C) (fun _ => ComplementAction A C) where
   K s aC aC' := G.K s (combine C aC aC')
   r s aC aC' := G.r s (combine C aC aC')
 
 /-- Reduce to a two-player `CSG` with `C` as the column/maximising side and its complement as the
     row/minimising side -- i.e. `⟨⟨C⟩⟩ P_max`. -/
-noncomputable def reduceMax : CSG S (ComplementAction A C) (CoalitionAction A C) where
+noncomputable def reduceMax :
+    CSG S (fun _ => ComplementAction A C) (fun _ => CoalitionAction A C) where
   K s aC' aC := G.K s (combine C aC aC')
   r s aC' aC := G.r s (combine C aC aC')
 

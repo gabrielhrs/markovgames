@@ -71,7 +71,7 @@ namespace Csg
     no new matrix-game machinery: `stageValue`'s underlying `Sion.exists_isSaddlePointOn` route was
     never conditioned on `C.r ≡ 0`, only `CsgMonotone.lean`'s separate `[0, 1]`-boundedness lemmas
     were, and this file needs no such boundedness at all. -/
-noncomputable def rpsCSGSteps : CSG RPSState RPSAction RPSAction where
+noncomputable def rpsCSGSteps : CSG RPSState (fun _ => RPSAction) (fun _ => RPSAction) where
   K := rpsK
   r := fun _ _ _ => 1
 

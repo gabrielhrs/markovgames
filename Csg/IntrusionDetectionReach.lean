@@ -61,7 +61,7 @@ namespace Csg
 /-- Reward-free companion to `idsCSG`, sharing its transition kernel `idsK`: used to ask a
     genuinely different question about the same model than `bwInd` does (see this file's own
     docstring), which needs a `hr : C.r ≡ 0` hypothesis `idsCSG` itself doesn't satisfy. -/
-noncomputable def idsGameCSG : CSG IDSState PolicyAction AttackAction where
+noncomputable def idsGameCSG : CSG IDSState (fun _ => PolicyAction) (fun _ => AttackAction) where
   K := idsK
   r := fun _ _ _ => 0
 

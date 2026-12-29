@@ -76,76 +76,77 @@ namespace ModelData
 /-! ## Closed components -/
 
 /-- The successors of `s` under the enabled joint actions that keep the play inside `x`. -/
-def staySucc (d : ModelData) (hs : d.Shape) (x : Finset (Fin d.nStates)) (s : Fin d.nStates) :
+def staySucc (d : ModelData) (x : Finset (Fin d.nStates)) (s : Fin d.nStates) :
     Finset (Fin d.nStates) :=
-  (d.rowList s).foldl (fun acc a1 =>
-    (d.colList s).foldl (fun acc' a2 =>
-      if d.supportOf hs s a1 a2 ⊆ x then acc' ∪ d.supportOf hs s a1 a2 else acc') acc)
+  (d.rowList s).foldl (fun acc (a1 : Fin d.nAct1) =>
+    (d.colList s).foldl (fun acc' (a2 : Fin d.nAct2) =>
+      if d.succTable s a1 a2 ⊆ x then acc' ∪ d.succTable s a1 a2 else acc') acc)
     (∅ : Finset (Fin d.nStates))
 
 /-- The states reachable from the set `r` in at most `k` further steps of `staySucc`. -/
-def reachIn (d : ModelData) (hs : d.Shape) (x : Finset (Fin d.nStates)) :
+def reachIn (d : ModelData) (x : Finset (Fin d.nStates)) :
     ℕ → Finset (Fin d.nStates) → Finset (Fin d.nStates)
   | 0, r => r
-  | k + 1, r => reachIn d hs x k (r ∪ r.biUnion (d.staySucc hs x))
+  | k + 1, r => reachIn d x k (r ∪ r.biUnion (d.staySucc x))
 
 /-- The states on a common cycle with `s` through joint actions that keep the play inside `x`.
     Empty when `s` is on no such cycle. -/
-def cycleOf (d : ModelData) (hs : d.Shape) (x : Finset (Fin d.nStates)) (s : Fin d.nStates) :
+def cycleOf (d : ModelData) (x : Finset (Fin d.nStates)) (s : Fin d.nStates) :
     Finset (Fin d.nStates) :=
-  (d.reachIn hs x d.nStates (d.staySucc hs x s)).filter fun t =>
-    s ∈ d.reachIn hs x d.nStates (d.staySucc hs x t)
+  (d.reachIn x d.nStates (d.staySucc x s)).filter fun t =>
+    s ∈ d.reachIn x d.nStates (d.staySucc x t)
 
-/-- The distinct nonempty sets `cycleOf hs x s`, for `s` in `x`. -/
-def cycleClasses (d : ModelData) (hs : d.Shape) (x : Finset (Fin d.nStates)) :
+/-- The distinct nonempty sets `cycleOf x s`, for `s` in `x`. -/
+def cycleClasses (d : ModelData) (x : Finset (Fin d.nStates)) :
     List (Finset (Fin d.nStates)) :=
   ((List.finRange d.nStates).filter fun s => decide (s ∈ x)).foldl (fun acc s =>
-    let c := d.cycleOf hs x s
+    let c := d.cycleOf x s
     if c = ∅ ∨ c ∈ acc then acc else acc ++ [c]) []
 
 /-- **The closed components inside `x`**: the sets strongly connected through joint actions that
     keep the play inside them, found by splitting `x` into cycle classes until a class is the
     whole of its set. The first argument is fuel, and one more than the number of states is
     enough. -/
-def closedComps (d : ModelData) (hs : d.Shape) :
+def closedComps (d : ModelData) :
     ℕ → Finset (Fin d.nStates) → List (Finset (Fin d.nStates))
   | 0, _ => []
   | k + 1, x =>
-    (d.cycleClasses hs x).flatMap fun c => if c = x then [x] else closedComps d hs k c
+    (d.cycleClasses x).flatMap fun c => if c = x then [x] else closedComps d k c
 
 /-! ## Exit values and deflation -/
 
 /-- **The exit value of `s` from `x` against `v`**: the least, over the nonempty sets `T` of
     enabled row actions, of the value of the stage game restricted to `T` and to the columns that
     leave `x` against some action of `T`. -/
-def exitValue (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2] (hs : d.Shape)
+def exitValue (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2]
     (x : Finset (Fin d.nStates)) (v : Fin d.nStates → ℚ) (s : Fin d.nStates) : ℚ :=
   let cols := d.colList s
   let cands : List ℚ := (d.rowList s).sublists.filterMap fun T =>
     if T.isEmpty then none
     else
-      let L := cols.filter fun a2 => T.any fun a1 => !decide (d.supportOf hs s a1 a2 ⊆ x)
-      if L.isEmpty then some (0 : ℚ) else subValue (d.toCsgQ.reachGameQ s v).A T L
+      let L := cols.filter fun (a2 : Fin d.nAct2) =>
+        T.any fun (a1 : Fin d.nAct1) => !decide (d.succTable s a1 a2 ⊆ x)
+      if L.isEmpty then some (0 : ℚ) else subValue (d.reachTable s v).A T L
   cands.foldl min 1
 
 /-- **Deflate `x`.** Cap the vector on `x` at the best exit value, rounded up by `ceilTo den`, then
     deflate the closed components of `x` without the states attaining it. The vector is a list,
     one entry per state. The first argument after `den` is fuel. -/
-def deflate (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2] (hs : d.Shape) (den : ℕ) :
+def deflate (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2] (den : ℕ) :
     ℕ → Finset (Fin d.nStates) → List ℚ → List ℚ
   | 0, _, l => l
   | k + 1, x, l =>
     let v : Fin d.nStates → ℚ := fun s => l.getD s.val 0
     let es : List (Fin d.nStates × ℚ) :=
       ((List.finRange d.nStates).filter fun s => decide (s ∈ x)).map fun s =>
-        (s, d.exitValue hs x v s)
+        (s, d.exitValue x v s)
     let m : ℚ := (es.map fun p => p.2).foldl max 0
     let u : ℚ := ceilTo den m
     let l' : List ℚ := (List.finRange d.nStates).map fun s =>
       if s ∈ x then min (v s) u else v s
     let best : List (Fin d.nStates) := (es.filter fun p => p.2 == m).map fun p => p.1
     let rest : Finset (Fin d.nStates) := x.filter fun s => s ∉ best
-    (d.closedComps hs (d.nStates + 1) rest).foldl (fun acc c => deflate d hs den k c acc) l'
+    (d.closedComps (d.nStates + 1) rest).foldl (fun acc c => deflate d den k c acc) l'
 
 /-! ## The search -/
 
@@ -156,14 +157,14 @@ def deflate (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2] (hs : d.Shape) (de
     ready for `ModelData.answers_reach_of_bounds`. For `#eval`. -/
 def reachDeflateRun (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2] (hs : d.Shape)
     (target : Finset (Fin d.nStates)) (den n : ℕ) : ReachRun :=
-  let z := d.gRegionTr hs (Finset.univ \ target)
-  let comps := d.closedComps hs (d.nStates + 1) ((Finset.univ \ target) \ z)
+  let z := Qual.gRegion (d.supportOf hs) (Finset.univ \ target)
+  let comps := d.closedComps (d.nStates + 1) ((Finset.univ \ target) \ z)
   let start : List ℚ := (List.finRange d.nStates).map fun s => if s ∈ z then 0 else 1
   let l : List ℚ := (List.range n).foldl (fun acc _ =>
     let b : List ℚ := (d.reachStepRun target (fun s => acc.getD s.val 0)).map fun y => y.1
     let stepped : List ℚ := (List.finRange d.nStates).map fun s =>
       min (acc.getD s.val 0) (ceilTo den (b.getD s.val 0))
-    comps.foldl (fun acc' c => d.deflate hs den (d.nStates + 1) c acc') stepped) start
+    comps.foldl (fun acc' c => d.deflate den (d.nStates + 1) c acc') stepped) start
   d.reachUpperRun target (fun s => l.getD s.val 0)
 
 end ModelData

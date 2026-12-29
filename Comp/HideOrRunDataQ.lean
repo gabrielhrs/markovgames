@@ -103,11 +103,11 @@ theorem hrd_wf : hrd.toCsgQ.WellFormed :=
   hrd.wellFormed hrd_shape hrd_stochastic
 
 /-- The model's support function: what `Comp/QualOps.lean`'s operators are applied to. -/
-abbrev hrdSupp : Fin hrd.nStates → Fin hrd.nAct1 → Fin hrd.nAct2 → Finset (Fin hrd.nStates) :=
+abbrev hrdSupp : ∀ s : Fin hrd.nStates, hrd.Act1 s → hrd.Act2 s → Finset (Fin hrd.nStates) :=
   hrd.supportOf hrd_shape
 
 /-- …and it is the support of the game's kernel, which is all `Comp/QualBridge.lean` asks. -/
-theorem hrdSupp_spec (s : Fin hrd.nStates) (a1 : Fin hrd.nAct1) (a2 : Fin hrd.nAct2) :
+theorem hrdSupp_spec (s : Fin hrd.nStates) (a1 : hrd.Act1 s) (a2 : hrd.Act2 s) :
     ((hrd.toCsgQ.toCSG hrd_wf).K s a1 a2).support
       = (↑(hrdSupp s a1 a2) : Set (Fin hrd.nStates)) :=
   hrd.support_toCSG hrd_shape hrd_stochastic hrd_nonzero s a1 a2
@@ -131,9 +131,9 @@ def hrdWinning : Finset (Fin hrd.nStates) := {0, 1}
 
 /-! ## The innermost iteration, once and for all
 
-`LW` climbs on `Finset (Fin 2)`, which has height two, so two steps bound a monotone climb; this
-states that rather than relying on it. One `decide`, over every pair of regions and every state,
-which is `2 ^ 3 × 2 ^ 3 × 3` instances.
+`LW` climbs on the subsets of a state's two row actions, a lattice of height two, so two steps
+bound a monotone climb; this states that rather than relying on it. One `decide`, over every
+pair of regions and every state, which is `2 ^ 3 × 2 ^ 3 × 3` instances.
 
 Only the counted route needs it. `Comp/FixLoop.lean` proves the innermost loop terminates, so
 `Qual.lw` is `CSG.LW` at every `x` without a hypothesis. -/
@@ -141,22 +141,21 @@ Only the counted route needs it. `Comp/FixLoop.lean` proves the innermost loop t
 theorem hrd_lw : ∀ (x y : Finset (Fin hrd.nStates)) (s : Fin hrd.nStates),
     Qual.lStep hrdSupp x y s ((Qual.lStep hrdSupp x y s)^[2] ∅)
       = (Qual.lStep hrdSupp x y s)^[2] ∅ := by
-  decide
+  decide +kernel
 
 /-! ## Limit-sure reachability -/
 
-#eval hrd.lfRegionTr hrd_shape hrdTarget
+#eval Qual.lfRegion (hrd.supportOf hrd_shape) hrdTarget
 -- expect: {0, 1}      three nested loops, run to termination
 
--- The counted route reduces deeper than the loop route under the sparse-action shape: each
--- `transAt` is a `find?` with two `Finset` membership tests, where the dense shape indexed
--- directly, and `hrd_lw` multiplies that by 192 instances.
+-- The counted route reduces deeper than the loop route: each `transAt` is a `find?` over the
+-- state's transitions, and `hrd_lw` multiplies that by 192 instances.
 set_option maxRecDepth 4000 in
 /-- One outer step: `{0, 1}` bounds `LF` from above. The descent, one step at a time. -/
 theorem hrd_LF_le : (hrd.toCsgQ.toCSG hrd_wf).LF ↑hrdTarget
     ≤ (↑hrdWinning : Set (Fin hrd.nStates)) :=
   Qual.LF_le_of_iter (hrd.toCsgQ.toCSG hrd_wf) hrdSupp hrdSupp_spec 2 hrdTarget Finset.univ
-    hrdWinning 2 (fun x s => hrd_lw x Finset.univ s) (by decide) (by decide)
+    hrdWinning 2 (fun x s => hrd_lw x Finset.univ s) (by decide +kernel) (by decide +kernel)
     (Qual.LF_le_univ _ hrdTarget)
 
 /-- **The value-1 set, from the model.** One `decide`, naming the region.
@@ -168,17 +167,16 @@ theorem hrd_LF_le : (hrd.toCsgQ.toCSG hrd_wf).LF ↑hrdTarget
 theorem hrd_answers_LF :
     hrd.toCsgQ.Answers hrd_wf (Objective.limitReach hrdTarget) (Answer.region hrdWinning) :=
   hrd.answers_limitReach_of_fix hrd_shape hrd_stochastic hrd_nonzero hrdTarget hrdWinning
-    (by decide)
+    (by decide +kernel)
 
--- The counted route reduces deeper than the loop route under the sparse-action shape: each
--- `transAt` is a `find?` with two `Finset` membership tests, where the dense shape indexed
--- directly, and `hrd_lw` multiplies that by 192 instances.
+-- The counted route reduces deeper than the loop route: each `transAt` is a `find?` over the
+-- state's transitions, and `hrd_lw` multiplies that by 192 instances.
 set_option maxRecDepth 4000 in
 /-- The counted form of the same statement, kept so the build checks both routes agree. -/
 theorem hrd_answers_LF_counted :
     hrd.toCsgQ.Answers hrd_wf (Objective.limitReach hrdTarget) (Answer.region hrdWinning) :=
   hrd.answers_limitReach_of_data hrd_shape hrd_stochastic hrd_nonzero 2 hrdTarget hrdWinning 2
-    (fun x s => hrd_lw x hrdWinning s) (by decide) (by decide) hrd_LF_le
+    (fun x s => hrd_lw x hrdWinning s) (by decide +kernel) (by decide +kernel) hrd_LF_le
 
 /-! ## Almost-sure reachability -/
 
@@ -186,27 +184,27 @@ theorem hrd_answers_LF_counted :
 theorem hrd_AF_le_winning : (hrd.toCsgQ.toCSG hrd_wf).AF ↑hrdTarget
     ≤ (↑hrdWinning : Set (Fin hrd.nStates)) :=
   Qual.AF_le_of_iter (hrd.toCsgQ.toCSG hrd_wf) hrdSupp hrdSupp_spec hrdTarget Finset.univ
-    hrdWinning 2 (by decide) (by decide) (Qual.AF_le_univ _ hrdTarget)
+    hrdWinning 2 (by decide +kernel) (by decide +kernel) (Qual.AF_le_univ _ hrdTarget)
 
 /-- Second outer step: and here they part. Restricted to the row actions safe for `{0, 1}`, the
     runner can only wait, and waiting against a wait returns to the stand-off. -/
 theorem hrd_AF_le_target : (hrd.toCsgQ.toCSG hrd_wf).AF ↑hrdTarget
     ≤ (↑hrdTarget : Set (Fin hrd.nStates)) :=
   Qual.AF_le_of_iter (hrd.toCsgQ.toCSG hrd_wf) hrdSupp hrdSupp_spec hrdTarget hrdWinning
-    hrdTarget 1 (by decide) (by decide) hrd_AF_le_winning
+    hrdTarget 1 (by decide +kernel) (by decide +kernel) hrd_AF_le_winning
 
-#eval hrd.afRegionTr hrd_shape hrdTarget
+#eval Qual.afRegion (hrd.supportOf hrd_shape) hrdTarget
 -- expect: {1}         the nested loops, run to termination
 
 /-- **Almost-sure reachability, from the model**: the goal alone.
 
     One `decide`, naming the region. The two outer steps above are the same descent taken one step
-    at a time, which shows *where* the stand-off is lost; `afRegionTr` locates it without being
+    at a time, which shows *where* the stand-off is lost; `Qual.afRegion` locates it without being
     given a step count. -/
 theorem hrd_answers_AF :
     hrd.toCsgQ.Answers hrd_wf (Objective.almostReach hrdTarget) (Answer.region hrdTarget) :=
   hrd.answers_almostReach_of_fix hrd_shape hrd_stochastic hrd_nonzero hrdTarget hrdTarget
-    (by decide)
+    (by decide +kernel)
 
 /-! ## The separation -/
 

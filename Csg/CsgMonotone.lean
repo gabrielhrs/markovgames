@@ -38,27 +38,28 @@ doesn't.
 namespace Csg
 namespace CSG
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 variable (C : CSG S A1 A2)
 
 /-- `expect` is monotone in the continuation `v`: it's a weighted average with nonnegative
     weights (transition probabilities), so raising `v` pointwise can only raise the average. -/
-theorem expect_mono {s : S} {a1 : A1} {a2 : A2} {v w : S → ℝ} (hle : ∀ s', v s' ≤ w s') :
+theorem expect_mono {s : S} {a1 : A1 s} {a2 : A2 s} {v w : S → ℝ} (hle : ∀ s', v s' ≤ w s') :
     C.expect s a1 a2 v ≤ C.expect s a1 a2 w := by
   unfold expect
   exact Finset.sum_le_sum fun s' _ => mul_le_mul_of_nonneg_left (hle s') ENNReal.toReal_nonneg
 
 /-- `expect` stays nonnegative whenever the continuation does -- same nonnegative-weights fact,
     the degenerate case of monotonicity against the constant continuation `0`. -/
-theorem expect_nonneg {s : S} {a1 : A1} {a2 : A2} {v : S → ℝ} (hv : ∀ s', 0 ≤ v s') :
+theorem expect_nonneg {s : S} {a1 : A1 s} {a2 : A2 s} {v : S → ℝ} (hv : ∀ s', 0 ≤ v s') :
     0 ≤ C.expect s a1 a2 v := by
   unfold expect
   exact Finset.sum_nonneg fun s' _ => mul_nonneg ENNReal.toReal_nonneg (hv s')
 
 /-- A transition kernel's weights sum to at most `1` as real numbers: the finite sum over `S` is
     bounded by the `tsum`, which `PMF.tsum_coe` fixes at `1`. -/
-theorem sum_toReal_K_le_one (s : S) (a1 : A1) (a2 : A2) :
+theorem sum_toReal_K_le_one (s : S) (a1 : A1 s) (a2 : A2 s) :
     (∑ s' : S, (C.K s a1 a2 s').toReal) ≤ 1 := by
   have hle : (∑ s' : S, C.K s a1 a2 s') ≤ 1 := by
     calc ∑ s' : S, C.K s a1 a2 s' ≤ ∑' s', C.K s a1 a2 s' := ENNReal.sum_le_tsum Finset.univ
@@ -70,7 +71,7 @@ theorem sum_toReal_K_le_one (s : S) (a1 : A1) (a2 : A2) :
 /-- `expect` stays `≤ 1` whenever the continuation does: bound each term by the weight itself
     (since `v s' ≤ 1`), then the weights themselves sum to at most `1`
     (`sum_toReal_K_le_one`). -/
-theorem expect_le_one {s : S} {a1 : A1} {a2 : A2} {v : S → ℝ} (hv : ∀ s', v s' ≤ 1) :
+theorem expect_le_one {s : S} {a1 : A1 s} {a2 : A2 s} {v : S → ℝ} (hv : ∀ s', v s' ≤ 1) :
     C.expect s a1 a2 v ≤ 1 := by
   unfold expect
   calc ∑ s' : S, (C.K s a1 a2 s').toReal * v s'
@@ -81,7 +82,7 @@ theorem expect_le_one {s : S} {a1 : A1} {a2 : A2} {v : S → ℝ} (hv : ∀ s', 
 
 /-- The stage game's payoff matrix is monotone in the continuation `v`, entrywise -- the reward
     term doesn't move, and `expect` is monotone (`expect_mono`). -/
-theorem stageGame_A_mono {s : S} {v w : S → ℝ} (hle : ∀ s', v s' ≤ w s') (a1 : A1) (a2 : A2) :
+theorem stageGame_A_mono {s : S} {v w : S → ℝ} (hle : ∀ s', v s' ≤ w s') (a1 : A1 s) (a2 : A2 s) :
     (C.stageGame s v).A a1 a2 ≤ (C.stageGame s w).A a1 a2 := by
   change C.r s a1 a2 + C.expect s a1 a2 v ≤ C.r s a1 a2 + C.expect s a1 a2 w
   have h : C.expect s a1 a2 v ≤ C.expect s a1 a2 w := C.expect_mono hle
@@ -90,7 +91,7 @@ theorem stageGame_A_mono {s : S} {v w : S → ℝ} (hle : ∀ s', v s' ≤ w s')
 /-- With `C.r ≡ 0`, the stage game's payoff matrix stays nonnegative whenever the continuation
     does -- immediate from `expect_nonneg` once the (zero) reward term is dropped. -/
 theorem stageGame_A_nonneg (hr : ∀ s a1 a2, C.r s a1 a2 = 0) {s : S} {v : S → ℝ}
-    (hv : ∀ s', 0 ≤ v s') (a1 : A1) (a2 : A2) : 0 ≤ (C.stageGame s v).A a1 a2 := by
+    (hv : ∀ s', 0 ≤ v s') (a1 : A1 s) (a2 : A2 s) : 0 ≤ (C.stageGame s v).A a1 a2 := by
   change 0 ≤ C.r s a1 a2 + C.expect s a1 a2 v
   rw [hr s a1 a2, zero_add]
   exact C.expect_nonneg hv
@@ -98,7 +99,7 @@ theorem stageGame_A_nonneg (hr : ∀ s a1 a2, C.r s a1 a2 = 0) {s : S} {v : S �
 /-- With `C.r ≡ 0`, the stage game's payoff matrix stays `≤ 1` whenever the continuation does --
     immediate from `expect_le_one` once the (zero) reward term is dropped. -/
 theorem stageGame_A_le_one (hr : ∀ s a1 a2, C.r s a1 a2 = 0) {s : S} {v : S → ℝ}
-    (hv : ∀ s', v s' ≤ 1) (a1 : A1) (a2 : A2) : (C.stageGame s v).A a1 a2 ≤ 1 := by
+    (hv : ∀ s', v s' ≤ 1) (a1 : A1 s) (a2 : A2 s) : (C.stageGame s v).A a1 a2 ≤ 1 := by
   change C.r s a1 a2 + C.expect s a1 a2 v ≤ 1
   rw [hr s a1 a2, zero_add]
   exact C.expect_le_one hv
@@ -133,8 +134,9 @@ theorem stageValue_le_one (hr : ∀ s a1 a2, C.r s a1 a2 = 0) {s : S} {v : S →
     nonnegative and sum to at most `1` (`sum_toReal_K_le_one`). Needs `0 ≤ ε`
     explicitly for the final `mul_le_mul_of_nonneg_right` step: without it,
     `(Σ weights) * ε ≤ 1 * ε` could point the wrong way. -/
-theorem expect_le_add_of_forall_le {s : S} {a1 : A1} {a2 : A2} {v w : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
-    (h : ∀ s', v s' ≤ w s' + ε) : C.expect s a1 a2 v ≤ C.expect s a1 a2 w + ε := by
+theorem expect_le_add_of_forall_le {s : S} {a1 : A1 s} {a2 : A2 s} {v w : S → ℝ} {ε : ℝ}
+    (hε : 0 ≤ ε) (h : ∀ s', v s' ≤ w s' + ε) :
+    C.expect s a1 a2 v ≤ C.expect s a1 a2 w + ε := by
   unfold expect
   have hmass : (∑ s' : S, (C.K s a1 a2 s').toReal) ≤ 1 := C.sum_toReal_K_le_one s a1 a2
   calc ∑ s' : S, (C.K s a1 a2 s').toReal * v s'
@@ -154,7 +156,7 @@ theorem expect_le_add_of_forall_le {s : S} {a1 : A1} {a2 : A2} {v w : S → ℝ}
     version of the Lipschitz bound `MatrixGame.lean` has for `MatrixGame.value`
     (`abs_value_sub_le`), needed to lift that bound up through `stageGame`/`stageValue` in turn.
     Same `abs_le`-splitting shape as `abs_value_sub_le` itself. -/
-theorem expect_lipschitz {s : S} {a1 : A1} {a2 : A2} {v w : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
+theorem expect_lipschitz {s : S} {a1 : A1 s} {a2 : A2 s} {v w : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
     (h : ∀ s', |v s' - w s'| ≤ ε) : |C.expect s a1 a2 v - C.expect s a1 a2 w| ≤ ε := by
   have hub : ∀ s', v s' ≤ w s' + ε := fun s' => by linarith [(abs_le.mp (h s')).2]
   have hlb : ∀ s', w s' ≤ v s' + ε := fun s' => by linarith [(abs_le.mp (h s')).1]
@@ -166,7 +168,7 @@ theorem expect_lipschitz {s : S} {a1 : A1} {a2 : A2} {v w : S → ℝ} {ε : ℝ
     the reward term doesn't depend on `v` at all, so it cancels exactly out of the difference,
     leaving `expect_lipschitz`. -/
 theorem stageGame_A_lipschitz {s : S} {v w : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
-    (h : ∀ s', |v s' - w s'| ≤ ε) (a1 : A1) (a2 : A2) :
+    (h : ∀ s', |v s' - w s'| ≤ ε) (a1 : A1 s) (a2 : A2 s) :
     |(C.stageGame s v).A a1 a2 - (C.stageGame s w).A a1 a2| ≤ ε := by
   have heq : (C.stageGame s v).A a1 a2 - (C.stageGame s w).A a1 a2 =
       C.expect s a1 a2 v - C.expect s a1 a2 w := by

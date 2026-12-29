@@ -51,8 +51,9 @@ open Csg
 
 namespace Qual
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-! ## The outer `νY` descents, one step at a time -/
 
@@ -113,7 +114,7 @@ end Descent
 
 section Bridge
 
-variable [DecidableEq S] (C : CSG S A1 A2) (supp : S → A1 → A2 → Finset S)
+variable [DecidableEq S] (C : CSG S A1 A2) (supp : ∀ s, A1 s → A2 s → Finset S)
 
 /-! ## `Pre1` and sure safety -/
 
@@ -166,8 +167,8 @@ theorem G_eq_coe_of_fixed (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(sup
 
 /-- `aSet` is `CSG.A`. -/
 theorem coe_aSet (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (v2 : Finset A2) (y : Finset S) (s : S) :
-    (↑(aSet supp v2 y s) : Set A1) = C.A ↑v2 ↑y s := by
+    (s : S) (v2 : Finset (A2 s)) (y : Finset S) :
+    (↑(aSet supp s v2 y) : Set (A1 s)) = C.A s ↑v2 ↑y := by
   ext a1
   simp only [Finset.mem_coe, mem_aSet, CSG.A, Set.mem_ofPred_eq, hsupp, Finset.coe_subset]
 
@@ -175,15 +176,15 @@ theorem coe_aSet (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2
     the `Set` side and the `∅` on the `Finset` side are reconciled once. -/
 theorem coe_aSet_empty
     (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (y : Finset S) (s : S) : (↑(aSet supp ∅ y s) : Set A1) = C.A ∅ ↑y s := by
-  rw [coe_aSet C supp hsupp ∅ y s, Finset.coe_empty]
+    (y : Finset S) (s : S) : (↑(aSet supp s ∅ y) : Set (A1 s)) = C.A s ∅ ↑y := by
+  rw [coe_aSet C supp hsupp s ∅ y, Finset.coe_empty]
 
 /-- `bSet` is `CSG.B`. The escape test crosses the coercion twice: `Finset.coe_inter` to combine
     the two coerced sets, then `Finset.coe_nonempty`. -/
 theorem coe_bSet (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (v1 : Finset A1) (x : Finset S) (s : S) :
-    (↑(bSet supp v1 x s) : Set A2) = C.B ↑v1 ↑x s := by
-  have hne : ∀ a1 : A1, ∀ a2 : A2,
+    (s : S) (v1 : Finset (A1 s)) (x : Finset S) :
+    (↑(bSet supp s v1 x) : Set (A2 s)) = C.B s ↑v1 ↑x := by
+  have hne : ∀ a1 : A1 s, ∀ a2 : A2 s,
       ((↑(supp s a1 a2) : Set S) ∩ ↑x).Nonempty ↔ (supp s a1 a2 ∩ x).Nonempty := by
     intro a1 a2
     rw [← Finset.coe_inter, Finset.coe_nonempty]
@@ -193,20 +194,20 @@ theorem coe_bSet (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2
 
 /-- The innermost step is `CSG.LStep`, applied. -/
 theorem coe_lStep (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (x y : Finset S) (s : S) (w : Finset A1) :
-    (↑(lStep supp x y s w) : Set A1) = C.LStep ↑x ↑y s ↑w := by
-  change (↑(aSet supp (bSet supp w x s) y s) : Set A1) = C.A (C.B ↑w ↑x s) ↑y s
-  rw [← coe_bSet C supp hsupp w x s, coe_aSet C supp hsupp]
+    (x y : Finset S) (s : S) (w : Finset (A1 s)) :
+    (↑(lStep supp x y s w) : Set (A1 s)) = C.LStep ↑x ↑y s ↑w := by
+  change (↑(aSet supp s (bSet supp s w x) y) : Set (A1 s)) = C.A s (C.B s ↑w ↑x) ↑y
+  rw [← coe_bSet C supp hsupp s w x, coe_aSet C supp hsupp]
 
 /-- **Where the innermost loop stops is `LW`.** -/
 theorem LW_eq_coe_lw (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (x y : Finset S) (s : S) : C.LW ↑x ↑y s = (↑(lw supp x y s) : Set A1) :=
+    (x y : Finset S) (s : S) : C.LW ↑x ↑y s = (↑(lw supp x y s) : Set (A1 s)) :=
   lfp_eq_coe_fixFrom_empty _ _ (coe_lStep C supp hsupp x y s)
 
 /-- Every stage of the climb from `∅` bounds `LW x y s` from below. -/
 theorem coe_iter_le_LW (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
     (x y : Finset S) (s : S) (n : ℕ) :
-    (↑((lStep supp x y s)^[n] ∅) : Set A1) ≤ C.LW ↑x ↑y s := by
+    (↑((lStep supp x y s)^[n] ∅) : Set (A1 s)) ≤ C.LW ↑x ↑y s := by
   have hLW : C.LW (↑x : Set S) ↑y s = (C.LStep ↑x ↑y s).lfp := rfl
   rw [hLW]
   induction n with
@@ -221,10 +222,10 @@ theorem coe_iter_le_LW (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s
     step is `LW x y s`. -/
 theorem LW_eq_coe_of_fixed
     (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (x y : Finset S) (s : S) (c : Finset A1) (n : ℕ) (hiter : (lStep supp x y s)^[n] ∅ = c)
+    (x y : Finset S) (s : S) (c : Finset (A1 s)) (n : ℕ) (hiter : (lStep supp x y s)^[n] ∅ = c)
     (hfix : lStep supp x y s c = c) : C.LW ↑x ↑y s = ↑c := by
   have hLW : C.LW (↑x : Set S) ↑y s = (C.LStep ↑x ↑y s).lfp := rfl
-  have hfixS : C.LStep (↑x : Set S) ↑y s ↑c = (↑c : Set A1) := by
+  have hfixS : C.LStep (↑x : Set S) ↑y s ↑c = (↑c : Set (A1 s)) := by
     rw [← coe_lStep C supp hsupp x y s c, hfix]
   have hle := coe_iter_le_LW C supp hsupp x y s n
   rw [hiter, hLW] at hle
@@ -292,8 +293,8 @@ theorem afInner_eq_coe_of_fixed
 
 /-- `lpre1` is `CSG.Lpre1`, provided the witness family is `LW`. -/
 theorem coe_lpre1 (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (w : S → Finset A1) (x y : Finset S)
-    (hw : ∀ s, C.LW ↑x ↑y s = (↑(w s) : Set A1)) :
+    (w : ∀ s, Finset (A1 s)) (x y : Finset S)
+    (hw : ∀ s, C.LW ↑x ↑y s = (↑(w s) : Set (A1 s))) :
     (↑(lpre1 supp w x) : Set S) = C.Lpre1 ↑x ↑y := by
   ext s
   simp only [Finset.mem_coe, mem_lpre1, CSG.Lpre1, Set.mem_ofPred_eq, hw s,
@@ -303,8 +304,8 @@ theorem coe_lpre1 (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a
     that is `LW` at `x`. -/
 theorem coe_LFInner_apply
     (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (b y x : Finset S) (w : S → Finset A1)
-    (hw : ∀ s, C.LW ↑x ↑y s = (↑(w s) : Set A1)) :
+    (b y x : Finset S) (w : ∀ s, Finset (A1 s))
+    (hw : ∀ s, C.LW ↑x ↑y s = (↑(w s) : Set (A1 s))) :
     C.LFInner ↑b ↑y ↑x = (↑(lpre1 supp w x ∪ b) : Set S) := by
   change C.Lpre1 (↑x : Set S) ↑y ∪ ↑b = (↑(lpre1 supp w x ∪ b) : Set S)
   rw [← coe_lpre1 C supp hsupp w x y hw, ← Finset.coe_union]
@@ -338,8 +339,8 @@ theorem LF_eq_coe_lfRegion
     still a lower bound. -/
 theorem le_lfInner_of_step
     (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (b y x c : Finset S) (w : S → Finset A1)
-    (hw : ∀ s, C.LW ↑x ↑y s = (↑(w s) : Set A1))
+    (b y x c : Finset S) (w : ∀ s, Finset (A1 s))
+    (hw : ∀ s, C.LW ↑x ↑y s = (↑(w s) : Set (A1 s)))
     (hle : (↑x : Set S) ≤ (C.LFInner ↑b ↑y).lfp) (hc : c = lpre1 supp w x ∪ b) :
     (↑c : Set S) ≤ (C.LFInner ↑b ↑y).lfp := by
   subst hc
@@ -349,8 +350,8 @@ theorem le_lfInner_of_step
     the `μX` fixed point at `y`. -/
 theorem lfInner_eq_coe_of_fixed
     (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
-    (b y c : Finset S) (w : S → Finset A1)
-    (hw : ∀ s, C.LW ↑c ↑y s = (↑(w s) : Set A1)) (hfix : c = lpre1 supp w c ∪ b)
+    (b y c : Finset S) (w : ∀ s, Finset (A1 s))
+    (hw : ∀ s, C.LW ↑c ↑y s = (↑(w s) : Set (A1 s))) (hfix : c = lpre1 supp w c ∪ b)
     (hle : (↑c : Set S) ≤ (C.LFInner ↑b ↑y).lfp) :
     (C.LFInner ↑b ↑y).lfp = (↑c : Set S) := by
   have hfixS : C.LFInner (↑b : Set S) ↑y ↑c = (↑c : Set S) := by
@@ -382,7 +383,7 @@ theorem AF_eq_coe_of_iter (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(sup
 theorem LW_eq_coe_iter (hsupp : ∀ s a1 a2, (C.K s a1 a2).support = (↑(supp s a1 a2) : Set S))
     (k : ℕ) (x y : Finset S) (s : S)
     (hfix : lStep supp x y s ((lStep supp x y s)^[k] ∅) = (lStep supp x y s)^[k] ∅) :
-    C.LW ↑x ↑y s = (↑((lStep supp x y s)^[k] ∅) : Set A1) :=
+    C.LW ↑x ↑y s = (↑((lStep supp x y s)^[k] ∅) : Set (A1 s)) :=
   LW_eq_coe_of_fixed C supp hsupp x y s _ k rfl hfix
 
 /-- Every stage of the counted middle climb bounds the `μX` fixed point from below, given that

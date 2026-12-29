@@ -266,14 +266,16 @@ theorem jointExpect_run_feint (v : SkirmishState → ℝ) :
 
 /-- Hider row/minimising, thrower column/maximising -- `⟨⟨hider⟩⟩ P_min`'s shape (`Csg.Coalition`'s
     `reduceMin {hider}`, one level down: see the module docstring). -/
-noncomputable def skirmishMinCSG : CSG SkirmishState HiderAction ThrowerAction where
+noncomputable def skirmishMinCSG :
+    CSG SkirmishState (fun _ => HiderAction) (fun _ => ThrowerAction) where
   K s a1 a2 := jointK s a1 a2
   r s a1 a2 := jointR s a1 a2
 
 /-- Thrower row/minimising, hider column/maximising -- `⟨⟨hider⟩⟩ P_max`'s shape (`reduceMax
     {hider}`, one level down). Built from the very same `jointK`/`jointR`, arguments swapped, so
     its payoff matrix is `skirmishMinCSG`'s own matrix transposed, by construction. -/
-noncomputable def skirmishMaxCSG : CSG SkirmishState ThrowerAction HiderAction where
+noncomputable def skirmishMaxCSG :
+    CSG SkirmishState (fun _ => ThrowerAction) (fun _ => HiderAction) where
   K s a2 a1 := jointK s a1 a2
   r s a2 a1 := jointR s a1 a2
 

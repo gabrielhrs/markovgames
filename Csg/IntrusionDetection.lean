@@ -121,7 +121,7 @@ noncomputable def idsR : IDSState → PolicyAction → AttackAction → ℝ
   | .compromised, .defend2, .attack2 => 1
 
 /-- The intrusion-detection game as a `CSG`. -/
-noncomputable def idsCSG : CSG IDSState PolicyAction AttackAction where
+noncomputable def idsCSG : CSG IDSState (fun _ => PolicyAction) (fun _ => AttackAction) where
   K := idsK
   r := idsR
 

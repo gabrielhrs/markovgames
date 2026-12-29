@@ -112,7 +112,7 @@ noncomputable def skirmishR : SkirmishPos → SoldierMove → SniperMove → ℝ
     own `<<p1>>` (the soldier is the coalition whose forcing ability the property file's `sure`/
     `almost`/`limit` queries ask about, and our `Pre1`/`A`/`B`-based operators quantify `∃a1 ∀a2`
     over exactly that role). -/
-noncomputable def skirmishCSG : CSG SkirmishPos SoldierMove SniperMove where
+noncomputable def skirmishCSG : CSG SkirmishPos (fun _ => SoldierMove) (fun _ => SniperMove) where
   K := skirmishK
   r := skirmishR
 

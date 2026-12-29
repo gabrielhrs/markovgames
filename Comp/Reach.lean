@@ -112,15 +112,16 @@ theorem castIcc_one (h0 : ∀ s, (0 : ℚ) ≤ (fun _ : S => (1 : ℚ)) s)
 
 end Cast
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-! ## The reachability stage game, rationally -/
 
 /-- The stage game a non-goal state plays for reachability: no reward, so the payoff is exactly the
     rational one-step expectation. The reward-free convention is the same one every existing
     reachability instance uses. -/
-def reachGameQ (G : CsgQ S A1 A2) (s : S) (v : S → ℚ) : MatrixGameQ A1 A2 where
+def reachGameQ (G : CsgQ S A1 A2) (s : S) (v : S → ℚ) : MatrixGameQ (A1 s) (A2 s) where
   A a1 a2 := G.expectQ s a1 a2 v
 
 /-- A reward-free rational game casts to a reward-free real one: the hypothesis `reachOp` wants. -/
@@ -135,7 +136,7 @@ theorem toCSG_r_zero (G : CsgQ S A1 A2) (h : G.WellFormed)
     `CsgQ.expect_toCSG`. -/
 theorem reachGameQ_A_cast (G : CsgQ S A1 A2) (h : G.WellFormed)
     (hr0 : ∀ s a1 a2, G.r s a1 a2 = 0) (s : S) (v : S → ℚ)
-    (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) (a1 : A1) (a2 : A2) :
+    (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) (a1 : A1 s) (a2 : A2 s) :
     ((G.toCSG h).stageGame s (fun s' => ((castIcc v h0 h1 s' : ℝ)))).A a1 a2
       = ((G.reachGameQ s v).toMatrixGame).A a1 a2 := by
   change (G.toCSG h).r s a1 a2
@@ -168,7 +169,7 @@ theorem reachGameQ_stageValue (G : CsgQ S A1 A2) (h : G.WellFormed)
 theorem reachOp_coe_of_valueCert (G : CsgQ S A1 A2) (h : G.WellFormed)
     (hr0 : ∀ s a1 a2, G.r s a1 a2 = 0) (goal : S → Prop) [DecidablePred goal]
     (v : S → ℚ) (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) {s : S} {t : ℚ}
-    {p : A1 → ℚ} {q : A2 → ℚ} (hs : ¬ goal s)
+    {p : A1 s → ℚ} {q : A2 s → ℚ} (hs : ¬ goal s)
     (hc : (G.reachGameQ s v).ValueCert t p q) :
     ((((G.toCSG h).reachOp goal (toCSG_r_zero G h hr0)) (castIcc v h0 h1) s : ℝ))
       = ((t : ℚ) : ℝ) := by

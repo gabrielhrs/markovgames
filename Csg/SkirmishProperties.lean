@@ -64,7 +64,7 @@ downward-to-`{home}` collapse witnessed `AF`'s `false` -- proving membership in 
 *lower* bound, the dual technique. Mirroring `OrderHom.gfp_le_map_map_top`, a second general fact
 (`OrderHom.map_map_bot_le_lfp`, beside it: `f (f ⊥) ≤ f.lfp`, for any monotone `f`)
 lower-bounds any least fixed point by two steps *up* from `⊥`, used **twice**, nested: once to
-lower-bound the inner `LW` (`lpreXY`'s own row-action witness set, a `Set A1`-valued `lfp`) at
+lower-bound the inner `LW` (`lpreXY`'s own row-action witness set, a `Set (A1 s)`-valued `lfp`) at
 `hide`, showing it reaches `Set.univ` (both `SoldierMove`s) after two steps -- `∅ ↦ {hide}` (`hide`
 alone is safe for `skirmishSafe`) `↦ {hide, run}` (once `throw` is escaped via `hide`, `run`
 becomes safe too, since `wait` is now excused) -- and again to lower-bound the *outer*
@@ -361,15 +361,15 @@ theorem skirmish_hide_not_mem_AF_home :
     excused: both of `hide`'s own responses (`(hide,wait) → hide`, `(hide,throw) → home`) already
     land in `skirmishSafe`. The base case (`v2 = ∅`) the inner `LW` computation starts from. -/
 theorem skirmish_hide_mem_A_safe_hide :
-    SoldierMove.hide ∈ skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide := by
+    SoldierMove.hide ∈ skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe := by
   rw [skirmishCSG_isDet.mem_A]
   decide
 
 /-- **The payoff.** `throw` escapes into `{home}` from `hide`, using the row action `hide` alone:
     `(hide,throw) → home`. Feeds the first real step of the inner `LW` computation. -/
 theorem skirmish_throw_mem_B_singleton_hide_home :
-    SniperMove.throw ∈ skirmishCSG.B ({SoldierMove.hide} : Set SoldierMove)
-      ({SkirmishPos.home} : Set SkirmishPos) SkirmishPos.hide := by
+    SniperMove.throw ∈ skirmishCSG.B SkirmishPos.hide ({SoldierMove.hide} : Set SoldierMove)
+      ({SkirmishPos.home} : Set SkirmishPos) := by
   rw [skirmishCSG_isDet.mem_B]
   decide
 
@@ -379,7 +379,7 @@ theorem skirmish_throw_mem_B_singleton_hide_home :
     inner `LW` computation, reaching `Set.univ`. -/
 theorem skirmish_univ_subset_A_throw_safe_hide :
     (Set.univ : Set SoldierMove) ⊆
-      skirmishCSG.A ({SniperMove.throw} : Set SniperMove) skirmishSafe SkirmishPos.hide := by
+      skirmishCSG.A SkirmishPos.hide ({SniperMove.throw} : Set SniperMove) skirmishSafe := by
   intro a1 _
   rw [skirmishCSG_isDet.mem_A]
   revert a1
@@ -396,33 +396,33 @@ theorem skirmish_LW_home_safe_hide_eq_univ :
       = (Set.univ : Set SoldierMove) := by
   apply le_antisymm (Set.subset_univ _)
   have hbot : skirmishCSG.LStep ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe
-      SkirmishPos.hide ⊥ = skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide := by
-    change skirmishCSG.A
-        (skirmishCSG.B (⊥ : Set SoldierMove) ({SkirmishPos.home} : Set SkirmishPos)
-          SkirmishPos.hide)
-        skirmishSafe SkirmishPos.hide
-      = skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide
+      SkirmishPos.hide ⊥ = skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe := by
+    change skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide (⊥ : Set SoldierMove)
+          ({SkirmishPos.home} : Set SkirmishPos))
+        skirmishSafe
+      = skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe
     rw [Set.bot_eq_empty, skirmishCSG.B_empty_v1]
-  have hthrow_mem : SniperMove.throw ∈ skirmishCSG.B
+  have hthrow_mem : SniperMove.throw ∈ skirmishCSG.B SkirmishPos.hide
       (skirmishCSG.LStep ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe
         SkirmishPos.hide ⊥)
-      ({SkirmishPos.home} : Set SkirmishPos) SkirmishPos.hide := by
+      ({SkirmishPos.home} : Set SkirmishPos) := by
     rw [hbot]
-    exact skirmishCSG.B_mono_v1 _
-      (Set.singleton_subset_iff.mpr skirmish_hide_mem_A_safe_hide) _
+    exact skirmishCSG.B_mono_v1 _ _
+      (Set.singleton_subset_iff.mpr skirmish_hide_mem_A_safe_hide)
       skirmish_throw_mem_B_singleton_hide_home
   have hffbot : (Set.univ : Set SoldierMove) ⊆
       skirmishCSG.LStep ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe SkirmishPos.hide
         (skirmishCSG.LStep ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe
           SkirmishPos.hide ⊥) := by
-    change (Set.univ : Set SoldierMove) ⊆ skirmishCSG.A
-        (skirmishCSG.B
+    change (Set.univ : Set SoldierMove) ⊆ skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide
           (skirmishCSG.LStep ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe
             SkirmishPos.hide ⊥)
-          ({SkirmishPos.home} : Set SkirmishPos) SkirmishPos.hide)
-        skirmishSafe SkirmishPos.hide
+          ({SkirmishPos.home} : Set SkirmishPos))
+        skirmishSafe
     exact skirmish_univ_subset_A_throw_safe_hide.trans
-      (skirmishCSG.A_mono_v2 skirmishSafe (Set.singleton_subset_iff.mpr hthrow_mem) _)
+      (skirmishCSG.A_mono_v2 _ skirmishSafe (Set.singleton_subset_iff.mpr hthrow_mem))
   exact hffbot.trans (OrderHom.map_map_bot_le_lfp
     (skirmishCSG.LStep ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe SkirmishPos.hide))
 
@@ -430,8 +430,8 @@ theorem skirmish_LW_home_safe_hide_eq_univ :
     escaping into `{home}` from `hide` succeeds against *every* sniper response: `wait` via `run`
     (`(run,wait) → home`), `throw` via `hide` (`(hide,throw) → home`). -/
 theorem skirmish_B_univ_home_hide_eq_univ :
-    skirmishCSG.B (Set.univ : Set SoldierMove) ({SkirmishPos.home} : Set SkirmishPos)
-      SkirmishPos.hide = (Set.univ : Set SniperMove) := by
+    skirmishCSG.B SkirmishPos.hide (Set.univ : Set SoldierMove)
+        ({SkirmishPos.home} : Set SkirmishPos) = (Set.univ : Set SniperMove) := by
   ext a2
   rw [skirmishCSG_isDet.mem_B]
   revert a2
@@ -443,9 +443,9 @@ theorem skirmish_B_univ_home_hide_eq_univ :
     `B (...) = univ` test. -/
 theorem skirmish_hide_mem_Lpre1_home_safe :
     SkirmishPos.hide ∈ skirmishCSG.Lpre1 ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe := by
-  change skirmishCSG.B
+  change skirmishCSG.B SkirmishPos.hide
       (skirmishCSG.LW ({SkirmishPos.home} : Set SkirmishPos) skirmishSafe SkirmishPos.hide)
-      ({SkirmishPos.home} : Set SkirmishPos) SkirmishPos.hide = (Set.univ : Set SniperMove)
+      ({SkirmishPos.home} : Set SkirmishPos) = (Set.univ : Set SniperMove)
   rw [skirmish_LW_home_safe_hide_eq_univ]
   exact skirmish_B_univ_home_hide_eq_univ
 
@@ -491,7 +491,7 @@ theorem skirmish_hide_mem_LF_home :
 /-- **The payoff, the exclusion half of `skirmish_A_safe_hide_eq_singleton_hide`.** `run` is never
     safe for `skirmishSafe` at `hide`, columns unexcused: `(run,throw) → wet ∉ skirmishSafe`. -/
 theorem skirmish_run_not_mem_A_safe_hide :
-    SoldierMove.run ∉ skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide := by
+    SoldierMove.run ∉ skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe := by
   rw [skirmishCSG_isDet.mem_A]
   decide
 
@@ -500,7 +500,7 @@ theorem skirmish_run_not_mem_A_safe_hide :
     `AFVStep` fixed-point check below needs -- an inclusion alone would not pin `AFVStep`'s image
     down to `{hide}` on the nose. -/
 theorem skirmish_A_safe_hide_eq_singleton_hide :
-    skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide = {SoldierMove.hide} := by
+    skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe = {SoldierMove.hide} := by
   ext a1
   rw [skirmishCSG_isDet.mem_A]
   revert a1
@@ -510,7 +510,7 @@ theorem skirmish_A_safe_hide_eq_singleton_hide :
     `home`'s transition lands at `hide ∈ skirmishSafe` regardless of *either* half of the joint
     move. -/
 theorem skirmish_A_safe_home_eq_univ :
-    skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.home = Set.univ := by
+    skirmishCSG.A SkirmishPos.home (∅ : Set SniperMove) skirmishSafe = Set.univ := by
   ext a1
   rw [skirmishCSG_isDet.mem_A]
   revert a1
@@ -524,7 +524,7 @@ theorem skirmish_A_safe_home_eq_univ :
     the broader target `skirmishSafe` (rather than the singleton `{home}`) needs no two-step
     iteration -- `hide`'s own two outcomes already cover it. -/
 theorem skirmish_B_singleton_hide_safe_hide_eq_univ :
-    skirmishCSG.B ({SoldierMove.hide} : Set SoldierMove) skirmishSafe SkirmishPos.hide
+    skirmishCSG.B SkirmishPos.hide ({SoldierMove.hide} : Set SoldierMove) skirmishSafe
       = (Set.univ : Set SniperMove) := by
   ext a2
   rw [skirmishCSG_isDet.mem_B]
@@ -535,7 +535,7 @@ theorem skirmish_B_singleton_hide_safe_hide_eq_univ :
     row-action pool: `home`'s transition lands at `hide ∈ skirmishSafe` regardless of the sniper's
     move. -/
 theorem skirmish_B_univ_safe_home_eq_univ :
-    skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.home
+    skirmishCSG.B SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe
       = (Set.univ : Set SniperMove) := by
   ext a2
   rw [skirmishCSG_isDet.mem_B]
@@ -553,10 +553,10 @@ theorem skirmish_AFVStep_safe_hide_fixed :
     skirmishCSG.AFVStep skirmishSafe skirmishSafe skirmishSafe SkirmishPos.hide
         ({SoldierMove.hide} : Set SoldierMove)
       = ({SoldierMove.hide} : Set SoldierMove) := by
-  change skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide ∩
-      skirmishCSG.A
-        (skirmishCSG.B ({SoldierMove.hide} : Set SoldierMove) skirmishSafe SkirmishPos.hide)
-        skirmishSafe SkirmishPos.hide
+  change skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide ({SoldierMove.hide} : Set SoldierMove) skirmishSafe)
+        skirmishSafe
     = ({SoldierMove.hide} : Set SoldierMove)
   rw [skirmish_B_singleton_hide_safe_hide_eq_univ, skirmishCSG.A_univ_v2,
     skirmish_A_safe_hide_eq_singleton_hide, Set.inter_univ]
@@ -569,10 +569,10 @@ theorem skirmish_AFVStep_safe_home_fixed :
     skirmishCSG.AFVStep skirmishSafe skirmishSafe skirmishSafe SkirmishPos.home
         (Set.univ : Set SoldierMove)
       = (Set.univ : Set SoldierMove) := by
-  change skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.home ∩
-      skirmishCSG.A
-        (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.home)
-        skirmishSafe SkirmishPos.home
+  change skirmishCSG.A SkirmishPos.home (∅ : Set SniperMove) skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.home
+        (skirmishCSG.B SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe)
+        skirmishSafe
     = (Set.univ : Set SoldierMove)
   rw [skirmish_B_univ_safe_home_eq_univ, skirmishCSG.A_univ_v2,
     skirmish_A_safe_home_eq_univ, Set.inter_univ]
@@ -617,7 +617,7 @@ theorem skirmish_safe_subset_AFpre1_safe_safe_safe :
 /-! ## Section 5e: the same chain again, with the escape target `x` set to `∅` -/
 
 /-- **The payoff.** With the escape target `x` set to `∅`, `AFVStep`'s second factor collapses to
-    a *constant* (`CSG.B_empty_x`: `B V ∅ s = ∅` for *any* row-action pool `V`), so the whole map
+    a *constant* (`CSG.B_empty_x`: `B s V ∅ = ∅` for *any* row-action pool `V`), so the whole map
     no longer depends on its input `V` at all -- `{hide}` (in fact, *every* `V`) is trivially an
     exact fixed point at `hide`, since both factors reduce to the same constant
     `A ∅ safe hide = {hide}` (`Set.inter_self`). -/
@@ -625,11 +625,11 @@ theorem skirmish_AFVStep_empty_safe_safe_hide_fixed :
     skirmishCSG.AFVStep (∅ : Set SkirmishPos) skirmishSafe skirmishSafe SkirmishPos.hide
         ({SoldierMove.hide} : Set SoldierMove)
       = ({SoldierMove.hide} : Set SoldierMove) := by
-  change skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide ∩
-      skirmishCSG.A
-        (skirmishCSG.B ({SoldierMove.hide} : Set SoldierMove) (∅ : Set SkirmishPos)
-          SkirmishPos.hide)
-        skirmishSafe SkirmishPos.hide
+  change skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide ({SoldierMove.hide} : Set SoldierMove)
+          (∅ : Set SkirmishPos))
+        skirmishSafe
     = ({SoldierMove.hide} : Set SoldierMove)
   rw [skirmishCSG.B_empty_x, skirmish_A_safe_hide_eq_singleton_hide, Set.inter_self]
 
@@ -640,10 +640,10 @@ theorem skirmish_AFVStep_empty_safe_safe_home_fixed :
     skirmishCSG.AFVStep (∅ : Set SkirmishPos) skirmishSafe skirmishSafe SkirmishPos.home
         (Set.univ : Set SoldierMove)
       = (Set.univ : Set SoldierMove) := by
-  change skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.home ∩
-      skirmishCSG.A
-        (skirmishCSG.B (Set.univ : Set SoldierMove) (∅ : Set SkirmishPos) SkirmishPos.home)
-        skirmishSafe SkirmishPos.home
+  change skirmishCSG.A SkirmishPos.home (∅ : Set SniperMove) skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.home
+        (skirmishCSG.B SkirmishPos.home (Set.univ : Set SoldierMove) (∅ : Set SkirmishPos))
+        skirmishSafe
     = (Set.univ : Set SoldierMove)
   rw [skirmishCSG.B_empty_x, skirmish_A_safe_home_eq_univ, Set.inter_self]
 
@@ -757,72 +757,72 @@ theorem skirmish_hide_mem_AFG_safe :
     hide_eq_univ`: widening the row-action pool from `{hide}` to `Set.univ` can only add escapes,
     and the target is already `Set.univ` on the nose, so equality survives. -/
 theorem skirmish_B_univ_safe_hide_eq_univ :
-    skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.hide
+    skirmishCSG.B SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe
       = (Set.univ : Set SniperMove) := by
   apply le_antisymm (Set.subset_univ _)
   calc (Set.univ : Set SniperMove)
-      = skirmishCSG.B ({SoldierMove.hide} : Set SoldierMove) skirmishSafe SkirmishPos.hide :=
+      = skirmishCSG.B SkirmishPos.hide ({SoldierMove.hide} : Set SoldierMove) skirmishSafe :=
         skirmish_B_singleton_hide_safe_hide_eq_univ.symm
-    _ ≤ skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.hide :=
-        skirmishCSG.B_mono_v1 skirmishSafe
-          (Set.subset_univ ({SoldierMove.hide} : Set SoldierMove)) SkirmishPos.hide
+    _ ≤ skirmishCSG.B SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe :=
+        skirmishCSG.B_mono_v1 SkirmishPos.hide skirmishSafe
+          (Set.subset_univ ({SoldierMove.hide} : Set SoldierMove))
 
 /-! ## Section 6b: `LFW` collapses to a constant, at the escape target `x := ∅` -/
 
 /-- **The payoff.** With the escape target `x` set to `∅`, *both* of `LFWStep`'s `B` calls
     collapse via `CSG.B_empty_x` regardless of their row-action argument (the inner `W` and the
-    outer witness `v` alike), leaving the same constant `A ∅ safe s` on both sides of the
+    outer witness `v` alike), leaving the same constant `A s ∅ safe` on both sides of the
     intersection (`Set.inter_self`) -- so `LFW`'s own `μW` fixed point is exactly that constant,
     for *any* outer witness `v`. The `LFpre1`-level mirror of Section 5e's `AFVStep`-at-`x:=∅`
     collapse, one layer further in. -/
 theorem skirmish_LFW_empty_safe_safe (v : Set SoldierMove) (s : SkirmishPos) :
-    skirmishCSG.LFW v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s
-      = skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s := by
+    skirmishCSG.LFW s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe
+      = skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe := by
   have hconst : ∀ W : Set SoldierMove,
-      skirmishCSG.LFWStep v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s W
-        = skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s := by
+      skirmishCSG.LFWStep s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe W
+        = skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe := by
     intro W
-    change skirmishCSG.A (skirmishCSG.B W (∅ : Set SkirmishPos) s) skirmishSafe s ∩
-        skirmishCSG.A (skirmishCSG.B v (∅ : Set SkirmishPos) s) skirmishSafe s
-      = skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s
+    change skirmishCSG.A s (skirmishCSG.B s W (∅ : Set SkirmishPos)) skirmishSafe ∩
+        skirmishCSG.A s (skirmishCSG.B s v (∅ : Set SkirmishPos)) skirmishSafe
+      = skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe
     rw [skirmishCSG.B_empty_x, skirmishCSG.B_empty_x, Set.inter_self]
   apply le_antisymm
-  · exact (skirmishCSG.LFWStep v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s).lfp_le
-      (le_of_eq (hconst (skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s)))
-  · calc skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s
-        = skirmishCSG.LFWStep v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s ⊥ :=
+  · exact (skirmishCSG.LFWStep s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe).lfp_le
+      (le_of_eq (hconst (skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe)))
+  · calc skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe
+        = skirmishCSG.LFWStep s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe ⊥ :=
           (hconst ⊥).symm
-      _ ≤ skirmishCSG.LFWStep v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s
-            (skirmishCSG.LFW v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s) :=
-          (skirmishCSG.LFWStep v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s).mono bot_le
-      _ = skirmishCSG.LFW v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s :=
-          (skirmishCSG.LFWStep v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s).map_lfp
+      _ ≤ skirmishCSG.LFWStep s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe
+            (skirmishCSG.LFW s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe) :=
+          (skirmishCSG.LFWStep s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe).mono bot_le
+      _ = skirmishCSG.LFW s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe :=
+          (skirmishCSG.LFWStep s v (∅ : Set SkirmishPos) skirmishSafe skirmishSafe).map_lfp
 
 /-! ## Section 6c: `LFpre1 ∅ safe safe` covers all of `skirmishSafe` -/
 
-/-- **The payoff.** Since `LFVStep ∅ safe safe s` is `V ↦ LFW V ∅ safe safe s`, and the latter is
-    the *same* constant `A ∅ safe s` regardless of `V` (`skirmish_LFW_empty_safe_safe`), that
+/-- **The payoff.** Since `LFVStep ∅ safe safe s` is `V ↦ LFW s V ∅ safe safe`, and the latter is
+    the *same* constant `A s ∅ safe` regardless of `V` (`skirmish_LFW_empty_safe_safe`), that
     constant is trivially a post-fixed point of `LFVStep ∅ safe safe s` at itself -- `OrderHom.
     le_gfp` turns this into a lower bound on the actual `LFV`. -/
 theorem skirmish_A_empty_safe_le_LFV_empty_safe_safe (s : SkirmishPos) :
-    skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s ≤
+    skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe ≤
       skirmishCSG.LFV (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s := by
   apply (skirmishCSG.LFVStep (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s).le_gfp
-  change skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s ≤
-      skirmishCSG.LFW (skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s)
-        (∅ : Set SkirmishPos) skirmishSafe skirmishSafe s
+  change skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe ≤
+      skirmishCSG.LFW s (skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe)
+        (∅ : Set SkirmishPos) skirmishSafe skirmishSafe
   exact le_of_eq
-    (skirmish_LFW_empty_safe_safe (skirmishCSG.A (∅ : Set SniperMove) skirmishSafe s) s).symm
+    (skirmish_LFW_empty_safe_safe (skirmishCSG.A s (∅ : Set SniperMove) skirmishSafe) s).symm
 
 theorem skirmish_hide_mem_LFpre1_empty_safe_safe :
     SkirmishPos.hide ∈ skirmishCSG.LFpre1 (∅ : Set SkirmishPos) skirmishSafe skirmishSafe := by
-  have hne : (skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.hide).Nonempty :=
+  have hne : (skirmishCSG.A SkirmishPos.hide (∅ : Set SniperMove) skirmishSafe).Nonempty :=
     ⟨SoldierMove.hide, skirmish_hide_mem_A_safe_hide⟩
   exact hne.mono (skirmish_A_empty_safe_le_LFV_empty_safe_safe SkirmishPos.hide)
 
 theorem skirmish_home_mem_LFpre1_empty_safe_safe :
     SkirmishPos.home ∈ skirmishCSG.LFpre1 (∅ : Set SkirmishPos) skirmishSafe skirmishSafe := by
-  have hne : (skirmishCSG.A (∅ : Set SniperMove) skirmishSafe SkirmishPos.home).Nonempty := by
+  have hne : (skirmishCSG.A SkirmishPos.home (∅ : Set SniperMove) skirmishSafe).Nonempty := by
     rw [skirmish_A_safe_home_eq_univ]
     exact ⟨SoldierMove.hide, Set.mem_univ _⟩
   exact hne.mono (skirmish_A_empty_safe_le_LFV_empty_safe_safe SkirmishPos.home)
@@ -855,7 +855,7 @@ theorem skirmish_safe_le_LFGY_safe_safe_empty :
   (skirmishCSG.LFGInner skirmishSafe skirmishSafe (∅ : Set SkirmishPos)).le_gfp
     skirmish_safe_le_LFGInner_safe_safe_empty
 
-/-! ## Section 6e: `LFW Set.univ safe safe · = Set.univ`, the deepest computation in this file -/
+/-! ## Section 6e: `LFW · Set.univ safe safe safe = Set.univ`, the deepest computation here -/
 
 /-- **The payoff.** At `x := skirmishSafe`, picking the outer witness `v := Set.univ` makes the
     second (constant) factor of `LFWStep` reduce to `Set.univ` outright
@@ -865,43 +865,40 @@ theorem skirmish_safe_le_LFGY_safe_safe_empty :
     `OrderHom.map_map_bot_le_lfp` turns this into a genuine lower bound on `LFW`'s own `μW` fixed
     point, pinning it to `Set.univ` exactly since `Set.univ` is already the top. -/
 theorem skirmish_LFW_univ_safe_hide_eq_univ :
-    skirmishCSG.LFW (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe skirmishSafe
-        SkirmishPos.hide
+    skirmishCSG.LFW SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
+        skirmishSafe
       = (Set.univ : Set SoldierMove) := by
   apply le_antisymm (Set.subset_univ _)
-  have hconst : skirmishCSG.A
-      (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.hide)
-      skirmishSafe SkirmishPos.hide = (Set.univ : Set SoldierMove) := by
+  have hconst : skirmishCSG.A SkirmishPos.hide
+      (skirmishCSG.B SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe)
+      skirmishSafe = (Set.univ : Set SoldierMove) := by
     rw [skirmish_B_univ_safe_hide_eq_univ, skirmishCSG.A_univ_v2]
-  have hbot : skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
-      skirmishSafe SkirmishPos.hide ⊥ = ({SoldierMove.hide} : Set SoldierMove) := by
-    change skirmishCSG.A
-        (skirmishCSG.B (⊥ : Set SoldierMove) skirmishSafe SkirmishPos.hide) skirmishSafe
-        SkirmishPos.hide ∩
-      skirmishCSG.A
-        (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.hide) skirmishSafe
-        SkirmishPos.hide
+  have hbot : skirmishCSG.LFWStep SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe
+      skirmishSafe skirmishSafe ⊥ = ({SoldierMove.hide} : Set SoldierMove) := by
+    change skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide (⊥ : Set SoldierMove) skirmishSafe) skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe) skirmishSafe
       = ({SoldierMove.hide} : Set SoldierMove)
     rw [Set.bot_eq_empty, skirmishCSG.B_empty_v1, hconst, Set.inter_univ,
       skirmish_A_safe_hide_eq_singleton_hide]
-  have hstep2 : skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
-      skirmishSafe SkirmishPos.hide
-      (skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe skirmishSafe
-        SkirmishPos.hide ⊥)
+  have hstep2 : skirmishCSG.LFWStep SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe
+      skirmishSafe skirmishSafe
+      (skirmishCSG.LFWStep SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe
+        skirmishSafe skirmishSafe ⊥)
       = (Set.univ : Set SoldierMove) := by
     rw [hbot]
-    change skirmishCSG.A
-        (skirmishCSG.B ({SoldierMove.hide} : Set SoldierMove) skirmishSafe SkirmishPos.hide)
-        skirmishSafe SkirmishPos.hide ∩
-      skirmishCSG.A
-        (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.hide) skirmishSafe
-        SkirmishPos.hide
+    change skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide ({SoldierMove.hide} : Set SoldierMove) skirmishSafe)
+        skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.hide
+        (skirmishCSG.B SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe) skirmishSafe
       = (Set.univ : Set SoldierMove)
     rw [skirmish_B_singleton_hide_safe_hide_eq_univ, skirmishCSG.A_univ_v2, hconst,
       Set.inter_univ]
   exact (le_of_eq hstep2.symm).trans (OrderHom.map_map_bot_le_lfp
-    (skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe skirmishSafe
-      SkirmishPos.hide))
+    (skirmishCSG.LFWStep SkirmishPos.hide (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
+      skirmishSafe))
 
 /-- **The payoff, the dual case at `home`.** The same argument at `home`: both factors already
     reduce to `Set.univ` after just *one* step from `⊥` (`skirmish_A_safe_home_eq_univ`,
@@ -909,47 +906,43 @@ theorem skirmish_LFW_univ_safe_hide_eq_univ :
     substituted into itself) simply reconfirms `Set.univ`, and `OrderHom.map_map_bot_le_lfp` still
     applies unchanged. -/
 theorem skirmish_LFW_univ_safe_home_eq_univ :
-    skirmishCSG.LFW (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe skirmishSafe
-        SkirmishPos.home
+    skirmishCSG.LFW SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
+        skirmishSafe
       = (Set.univ : Set SoldierMove) := by
   apply le_antisymm (Set.subset_univ _)
-  have hconst : skirmishCSG.A
-      (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.home)
-      skirmishSafe SkirmishPos.home = (Set.univ : Set SoldierMove) := by
+  have hconst : skirmishCSG.A SkirmishPos.home
+      (skirmishCSG.B SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe)
+      skirmishSafe = (Set.univ : Set SoldierMove) := by
     rw [skirmish_B_univ_safe_home_eq_univ, skirmishCSG.A_univ_v2]
-  have hbot : skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
-      skirmishSafe SkirmishPos.home ⊥ = (Set.univ : Set SoldierMove) := by
-    change skirmishCSG.A
-        (skirmishCSG.B (⊥ : Set SoldierMove) skirmishSafe SkirmishPos.home) skirmishSafe
-        SkirmishPos.home ∩
-      skirmishCSG.A
-        (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.home) skirmishSafe
-        SkirmishPos.home
+  have hbot : skirmishCSG.LFWStep SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe
+      skirmishSafe skirmishSafe ⊥ = (Set.univ : Set SoldierMove) := by
+    change skirmishCSG.A SkirmishPos.home
+        (skirmishCSG.B SkirmishPos.home (⊥ : Set SoldierMove) skirmishSafe) skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.home
+        (skirmishCSG.B SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe) skirmishSafe
       = (Set.univ : Set SoldierMove)
     rw [Set.bot_eq_empty, skirmishCSG.B_empty_v1, skirmish_A_safe_home_eq_univ, hconst,
       Set.inter_univ]
-  have hstep2 : skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
-      skirmishSafe SkirmishPos.home
-      (skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe skirmishSafe
-        SkirmishPos.home ⊥)
+  have hstep2 : skirmishCSG.LFWStep SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe
+      skirmishSafe skirmishSafe
+      (skirmishCSG.LFWStep SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe
+        skirmishSafe skirmishSafe ⊥)
       = (Set.univ : Set SoldierMove) := by
     rw [hbot]
-    change skirmishCSG.A
-        (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.home) skirmishSafe
-        SkirmishPos.home ∩
-      skirmishCSG.A
-        (skirmishCSG.B (Set.univ : Set SoldierMove) skirmishSafe SkirmishPos.home) skirmishSafe
-        SkirmishPos.home
+    change skirmishCSG.A SkirmishPos.home
+        (skirmishCSG.B SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe) skirmishSafe ∩
+      skirmishCSG.A SkirmishPos.home
+        (skirmishCSG.B SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe) skirmishSafe
       = (Set.univ : Set SoldierMove)
     rw [hconst, Set.inter_univ]
   exact (le_of_eq hstep2.symm).trans (OrderHom.map_map_bot_le_lfp
-    (skirmishCSG.LFWStep (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe skirmishSafe
-      SkirmishPos.home))
+    (skirmishCSG.LFWStep SkirmishPos.home (Set.univ : Set SoldierMove) skirmishSafe skirmishSafe
+      skirmishSafe))
 
 /-! ## Section 6f: `LFpre1 safe safe safe` covers all of `skirmishSafe` -/
 
 /-- **The payoff.** `Set.univ` is a post-fixed point of `LFVStep safe safe safe hide` at itself
-    (`LFVStep`'s own value there is exactly `LFW Set.univ safe safe safe hide`,
+    (`LFVStep`'s own value there is exactly `LFW hide Set.univ safe safe safe`,
     `skirmish_LFW_univ_safe_hide_eq_univ`) -- `OrderHom.le_gfp` turns this into a lower bound on
     the actual `LFV`. -/
 theorem skirmish_univ_le_LFV_safe_safe_safe_hide :

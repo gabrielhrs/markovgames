@@ -96,10 +96,10 @@ theorem gkRK_rewardFree : gkRK.toCsgQ.RewardFree := by decide +kernel
 /-- Getting home. -/
 def gkRKHome : Finset (Fin gkRK.nStates) := {3}
 
-#eval gkRK.enabled1 gkRK_shape 0
+#eval gkRK.keys1 0
 -- expect: {1, 2}    the thrower throws or waits
 
-#eval gkRK.enabled2 gkRK_shape 1
+#eval gkRK.keys2 1
 -- expect: {3, 6}    at the gate the runner idles and the keeper opens or shuts
 
 #eval gkRK.reachLowerRun gkRKHome 100 13

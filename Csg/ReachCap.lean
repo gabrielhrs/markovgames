@@ -38,13 +38,14 @@ stays below the vector the step started from.
 namespace Csg
 namespace CSG
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 variable (C : CSG S A1 A2)
 
 /-- The expectation of a continuation that is at most `c ≥ 0` on the support of the transition
     is at most `c`: off the support the weight is zero, and the weights sum to at most `1`. -/
-theorem expect_le_of_support_le {v : S → ℝ} {c : ℝ} (hc : 0 ≤ c) {s : S} {a1 : A1} {a2 : A2}
+theorem expect_le_of_support_le {v : S → ℝ} {c : ℝ} (hc : 0 ≤ c) {s : S} {a1 : A1 s} {a2 : A2 s}
     (hv : ∀ s' ∈ (C.K s a1 a2).support, v s' ≤ c) : C.expect s a1 a2 v ≤ c := by
   unfold expect
   calc ∑ s' : S, (C.K s a1 a2 s').toReal * v s'
@@ -79,7 +80,7 @@ theorem reachOp_cap_le (goal : S → Prop) [DecidablePred goal]
     {c : ℝ} (hc : 0 ≤ c) (u w : S → Set.Icc (0 : ℝ) 1)
     (hu : C.reachOp goal hr u ≤ u)
     (hwX : ∀ s ∈ X, (w s : ℝ) = min (u s : ℝ) c) (hwnX : ∀ s, s ∉ X → w s = u s)
-    (hexit : ∀ s ∈ X, ∃ p ∈ stdSimplex ℝ A1, ∀ a2,
+    (hexit : ∀ s ∈ X, ∃ p ∈ stdSimplex ℝ (A1 s), ∀ a2,
       (∀ a1, p a1 ≠ 0 → (C.K s a1 a2).support ⊆ X) ∨
         ∑ a1, p a1 * C.expect s a1 a2 (fun s' => (u s' : ℝ)) ≤ c) :
     C.reachOp goal hr w ≤ w := by
@@ -143,7 +144,7 @@ theorem reachOp_lfp_le_of_cap (goal : S → Prop) [DecidablePred goal]
     {c : ℝ} (hc : 0 ≤ c) (u w : S → Set.Icc (0 : ℝ) 1)
     (hu : C.reachOp goal hr u ≤ u)
     (hwX : ∀ s ∈ X, (w s : ℝ) = min (u s : ℝ) c) (hwnX : ∀ s, s ∉ X → w s = u s)
-    (hexit : ∀ s ∈ X, ∃ p ∈ stdSimplex ℝ A1, ∀ a2,
+    (hexit : ∀ s ∈ X, ∃ p ∈ stdSimplex ℝ (A1 s), ∀ a2,
       (∀ a1, p a1 ≠ 0 → (C.K s a1 a2).support ⊆ X) ∨
         ∑ a1, p a1 * C.expect s a1 a2 (fun s' => (u s' : ℝ)) ≤ c) :
     (C.reachOp goal hr).lfp ≤ w :=

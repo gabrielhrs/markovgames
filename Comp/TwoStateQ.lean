@@ -78,7 +78,7 @@ def twoK : Bool → Bool → Bool → Bool → ℚ
   | false, _, _, s' => if s' = false then 1 else 0
 
 /-- The game, with discount `1/2`. -/
-def twoGame : DiscountedCsgQ Bool Bool Bool where
+def twoGame : DiscountedCsgQ Bool (fun _ => Bool) (fun _ => Bool) where
   K := twoK
   r := twoR
   l := 1 / 2
@@ -145,11 +145,11 @@ def pure2 : Bool → ℚ
 These are the step tabulations the literals above came from. They run compiled code, not kernel
 reduction -- see `Comp/Search.lean` on why that distinction matters. -/
 
-#eval twoGame.stepWitnesses bothBools bothBools bothBools v1
+#eval twoGame.stepWitnesses bothBools (fun _ => bothBools) (fun _ => bothBools) v1
 
-#eval twoGame.stepWitnesses bothBools bothBools bothBools vStar
+#eval twoGame.stepWitnesses bothBools (fun _ => bothBools) (fun _ => bothBools) vStar
 
-#eval twoGame.stepValues bothBools bothBools bothBools v2
+#eval twoGame.stepValues bothBools (fun _ => bothBools) (fun _ => bothBools) v2
 
 /-! ## The exact value, via uniqueness -/
 

@@ -38,14 +38,15 @@ upper bounds on the value that is below the constant `1`.
 namespace Csg
 namespace CSG
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 variable (C : CSG S A1 A2)
 
 /-- The expectation of a continuation that vanishes on `Z`, over a transition supported inside
     `Z`, is `0`: every term has a zero weight or a zero value. -/
 theorem expect_eq_zero_of_support_subset {Z : Set S} {v : S → ℝ} (hv : ∀ s' ∈ Z, v s' = 0)
-    {s : S} {a1 : A1} {a2 : A2} (hsub : (C.K s a1 a2).support ⊆ Z) :
+    {s : S} {a1 : A1 s} {a2 : A2 s} (hsub : (C.K s a1 a2).support ⊆ Z) :
     C.expect s a1 a2 v = 0 := by
   unfold expect
   refine Finset.sum_eq_zero fun s' _ => ?_
@@ -71,7 +72,7 @@ theorem stageValue_le_zero_of_mem_Pre1 (hr : ∀ s a1 a2, C.r s a1 a2 = 0) {Z : 
     exact C.expect_eq_zero_of_support_subset hv (ha1 a2)
   change (C.stageGame s v).value ≤ 0
   refine (C.stageGame s v).value_le_of_col_le (single_mem_stdSimplex ℝ a1) fun a2 => ?_
-  have hsum : ∑ i, (Pi.single a1 (1 : ℝ) : A1 → ℝ) i * (C.stageGame s v).A i a2
+  have hsum : ∑ i, (Pi.single a1 (1 : ℝ) : A1 s → ℝ) i * (C.stageGame s v).A i a2
       = (C.stageGame s v).A a1 a2 := by
     simp [Pi.single_apply, ite_mul, Finset.sum_ite_eq', Finset.mem_univ]
   exact (hsum.trans (hA a2)).le

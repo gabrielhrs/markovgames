@@ -64,7 +64,7 @@ theorem penniesMatrix_value : penniesMatrix.value = 0 := by
     regardless of the joint action, so the continuation value never actually varies with a "next"
     state -- there's only one. The reward at every joint action is exactly `penniesMatrix`'s
     payoff. The simplest possible genuinely-concurrent validation instance. -/
-noncomputable def penniesCSG : CSG Unit (Fin 2) (Fin 2) where
+noncomputable def penniesCSG : CSG Unit (fun _ => Fin 2) (fun _ => Fin 2) where
   K _ _ _ := PMF.pure ()
   r _ i j := penniesMatrix.A i j
 

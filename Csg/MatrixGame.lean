@@ -598,8 +598,8 @@ In the FMSD paper (Kwiatkowska, Norman, Parker, Santos, "Automatic verification 
 stochastic systems"), Definition 13 (the coalition-game construction reducing an `n`-player CSG to
 two-player form for a coalition `C`) reduces to a relabelling of this shape once its `⊥`/idle-action
 machinery (Definition 7's per-state *partial* action availability -- some players can have no
-enabled action at some states) is set aside. `CSG`/`NCSG` make that simplification everywhere
-(every action available in every state, as in `DiscountedMDP`), so under it Definition 13's
+enabled action at some states) is set aside. `NCSG` makes that simplification (one action type
+per player, the same in every state, as in `DiscountedMDP`), so under it Definition 13's
 `A_C1`/`A_C2` -- built there as `(A_1 ∪ {⊥}) × ⋯ × (A_n' ∪ {⊥}) \ {(⊥,…,⊥)}` to handle a coalition
 whose members might all be idling -- degenerate to the plain product
 `Csg.Coalition.CoalitionAction`/`ComplementAction`, with no exclusion needed. The paper also

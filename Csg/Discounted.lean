@@ -56,7 +56,7 @@ being explicit costs one qualifier and removes the question.
 **Not here:** the fixed point as a named `vOpt`, convergence of the iterates to it, and the a
 posteriori bound -- those mirror `Mdp/ValueIteration.lean` and belong in the next file, as does
 the stopping rule itself (`Mdp/ValueIterationAlgorithm.lean`'s `numIters`/`valueIteration`).
-Also not here: the `A1 = Unit` specialization collapsing `shapley` to `DiscountedMDP.bellman` (a
+Also not here: the `A1 s = Unit` specialization collapsing `shapley` to `DiscountedMDP.bellman` (a
 one-row matrix game's value is the maximum over its columns, so the minimising player drops out).
 Stating that needs a file importing both libraries, which does not exist yet, and it must not be
 `Mdp/` importing `Csg/` -- that would make the ported AFP material depend on new material and
@@ -71,15 +71,17 @@ namespace Csg
     new. Kept as an extension rather than a new field on `CSG` itself so that nothing already
     built on `CSG` (every operator and certificate in the `Csg/` tree) has to change, and so that
     the undiscounted objectives stay free of a discount they have no use for. -/
-structure DiscountedCSG (S A1 A2 : Type*) [Fintype S] [Fintype A1] [Fintype A2]
-    [Nonempty A1] [Nonempty A2] [DecidableEq A1] [DecidableEq A2] extends CSG S A1 A2 where
+structure DiscountedCSG (S : Type*) (A1 A2 : S → Type*) [Fintype S]
+    [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+    [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)] extends CSG S A1 A2 where
   /-- Discount factor. Corresponds to `l` in `DiscountedMDP` (`Mdp/Basic.lean`). -/
   l : ℝ
   l_nonneg : 0 ≤ l
   l_lt_one : l < 1
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 namespace DiscountedCSG
 
@@ -94,7 +96,7 @@ variable (D : DiscountedCSG S A1 A2)
     separate rather than defined as `stageGame` at the rescaled continuation `fun s' => l * v s'`
     (which it also equals, by linearity of `expect` in `v`) so that the operator below reads as
     the Shapley operator rather than as a reparametrisation of something else. -/
-noncomputable def shapleyGame (s : S) (v : S → ℝ) : MatrixGame A1 A2 where
+noncomputable def shapleyGame (s : S) (v : S → ℝ) : MatrixGame (A1 s) (A2 s) where
   A a1 a2 := D.toCSG.r s a1 a2 + D.l * D.toCSG.expect s a1 a2 v
 
 /-- **The Shapley operator.** The value of each state's discounted stage game against continuation
@@ -117,7 +119,7 @@ noncomputable def shapley (v : S → ℝ) (s : S) : ℝ := (D.shapleyGame s v).v
     `CsgMonotone.lean`'s `stageGame_A_lipschitz`, and the step that turns a `1`-Lipschitz
     continuation dependence into a genuine contraction. -/
 theorem shapleyGame_A_lipschitz {s : S} {v w : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
-    (h : ∀ s', |v s' - w s'| ≤ ε) (a1 : A1) (a2 : A2) :
+    (h : ∀ s', |v s' - w s'| ≤ ε) (a1 : A1 s) (a2 : A2 s) :
     |(D.shapleyGame s v).A a1 a2 - (D.shapleyGame s w).A a1 a2| ≤ D.l * ε := by
   have heq : (D.shapleyGame s v).A a1 a2 - (D.shapleyGame s w).A a1 a2
       = D.l * (D.toCSG.expect s a1 a2 v - D.toCSG.expect s a1 a2 w) := by

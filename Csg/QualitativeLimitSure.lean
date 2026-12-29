@@ -60,8 +60,9 @@ scope-expansion.
 namespace Csg
 namespace CSG
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 variable (C : CSG S A1 A2)
 
 /-! ## `Lpre1`, the limit-sure one-step predecessor -/
@@ -70,21 +71,22 @@ variable (C : CSG S A1 A2)
     set `w`: `W ↦ A(B(W,x,s), y, s)`, monotone in `W` via `B_mono_v1` (widening the row-action pool
     `B` gets restricted to) then `A_mono_v2` (widening the excused-columns set that feeds `A`). -/
 theorem LStepFun_mono (x y : Set S) (s : S) :
-    Monotone (fun w : Set A1 => C.A (C.B w x s) y s) :=
-  fun _w1 _w2 hw => C.A_mono_v2 y (C.B_mono_v1 x hw s) s
+    Monotone (fun w : Set (A1 s) => C.A s (C.B s w x) y) :=
+  fun _w1 _w2 hw => C.A_mono_v2 s y (C.B_mono_v1 s x hw)
 
-/-- `LStepFun` bundled as an `OrderHom` on `Set A1`, for a fixed state `s` and targets `x`/`y`. -/
-noncomputable def LStep (x y : Set S) (s : S) : Set A1 →o Set A1 where
-  toFun w := C.A (C.B w x s) y s
+/-- `LStepFun` bundled as an `OrderHom` on `Set (A1 s)`, for a fixed state `s` and targets
+    `x`/`y`. -/
+noncomputable def LStep (x y : Set S) (s : S) : Set (A1 s) →o Set (A1 s) where
+  toFun w := C.A s (C.B s w x) y
   monotone' := C.LStepFun_mono x y s
 
 /-- The limit-sure predecessor's row-action witness set at state `s` -- unnamed in the Java, the
     value `w` converges to inside `lpreXY`'s inner loop: the least fixed point of `LStep`. -/
-noncomputable def LW (x y : Set S) (s : S) : Set A1 := (C.LStep x y s).lfp
+noncomputable def LW (x y : Set S) (s : S) : Set (A1 s) := (C.LStep x y s).lfp
 
-theorem LStepFun_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (s : S) (w : Set A1) :
-    C.A (C.B w x s) y1 s ≤ C.A (C.B w x s) y2 s :=
-  C.A_mono_y (C.B w x s) hy s
+theorem LStepFun_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (s : S) (w : Set (A1 s)) :
+    C.A s (C.B s w x) y1 ≤ C.A s (C.B s w x) y2 :=
+  C.A_mono_y s (C.B s w x) hy
 
 /-- **The payoff.** `LW` is monotone in `y`, for fixed `x`: `LStepFun_mono_y` gives a pointwise
     operator inequality, and `OrderHom.lfp_mono_of_le` lifts it to the fixed points themselves. -/
@@ -92,9 +94,9 @@ theorem LW_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (s : S) :
     C.LW x y1 s ≤ C.LW x y2 s :=
   OrderHom.lfp_mono_of_le (fun w => C.LStepFun_mono_y x hy s w)
 
-theorem LStepFun_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y : Set S) (s : S) (w : Set A1) :
-    C.A (C.B w x1 s) y s ≤ C.A (C.B w x2 s) y s :=
-  C.A_mono_v2 y (C.B_mono_x w hx s) s
+theorem LStepFun_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y : Set S) (s : S) (w : Set (A1 s)) :
+    C.A s (C.B s w x1) y ≤ C.A s (C.B s w x2) y :=
+  C.A_mono_v2 s y (C.B_mono_x s w hx)
 
 /-- **The payoff.** `LW` is monotone in `x`, for fixed `y` -- the mirror of `LW_mono_y`. -/
 theorem LW_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y : Set S) (s : S) :
@@ -103,9 +105,9 @@ theorem LW_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y : Set S) (s : S) :
 
 /-- The limit-sure one-step predecessor operator (`Lpre1`/`lpreXY` in the paper and in the Java):
     `s` is in `Lpre1 x y` if the row-action witness set `LW x y s` (built by `lpreXY`'s own inner
-    fixed point, rather than read off directly the way `Apre1`'s `A ∅ y s` is) already lets *every*
+    fixed point, rather than read off directly the way `Apre1`'s `A s ∅ y` is) already lets *every*
     column action escape into `x`. -/
-noncomputable def Lpre1 (x y : Set S) : Set S := {s | C.B (C.LW x y s) x s = Set.univ}
+noncomputable def Lpre1 (x y : Set S) : Set S := {s | C.B s (C.LW x y s) x = Set.univ}
 
 /-- **The payoff, a degeneracy at the escape target.** `Lpre1 ∅ y` is `∅` outright, for any `y`:
     whatever `LW ∅ y s` converges to, `B`'s own escape test against the empty target `∅` always
@@ -115,9 +117,9 @@ theorem Lpre1_empty_x (y : Set S) : C.Lpre1 (∅ : Set S) y = ∅ := by
   ext s
   simp only [Set.mem_empty_iff_false, iff_false]
   intro hs
-  have heq : C.B (C.LW ∅ y s) (∅ : Set S) s = (Set.univ : Set A2) := hs
-  rw [C.B_empty_x (C.LW ∅ y s) s] at heq
-  have hmem : (Classical.arbitrary A2) ∈ (Set.univ : Set A2) := Set.mem_univ _
+  have heq : C.B s (C.LW ∅ y s) (∅ : Set S) = (Set.univ : Set (A2 s)) := hs
+  rw [C.B_empty_x s (C.LW ∅ y s)] at heq
+  have hmem : (Classical.arbitrary (A2 s)) ∈ (Set.univ : Set (A2 s)) := Set.mem_univ _
   rw [← heq] at hmem
   exact hmem
 
@@ -126,8 +128,8 @@ theorem Lpre1_empty_x (y : Set S) : C.Lpre1 (∅ : Set S) y = ∅ := by
 theorem Lpre1_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) :
     C.Lpre1 x y1 ≤ C.Lpre1 x y2 := by
   intro s hs
-  have hsub : C.B (C.LW x y1 s) x s ≤ C.B (C.LW x y2 s) x s :=
-    C.B_mono_v1 x (C.LW_mono_y x hy s) s
+  have hsub : C.B s (C.LW x y1 s) x ≤ C.B s (C.LW x y2 s) x :=
+    C.B_mono_v1 s x (C.LW_mono_y x hy s)
   rw [hs] at hsub
   exact Set.Subset.antisymm (Set.subset_univ _) hsub
 
@@ -137,10 +139,10 @@ theorem Lpre1_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) :
 theorem Lpre1_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y : Set S) :
     C.Lpre1 x1 y ≤ C.Lpre1 x2 y := by
   intro s hs
-  have hstep1 : C.B (C.LW x1 y s) x1 s ≤ C.B (C.LW x2 y s) x1 s :=
-    C.B_mono_v1 x1 (C.LW_mono_x hx y s) s
-  have hstep2 : C.B (C.LW x2 y s) x1 s ≤ C.B (C.LW x2 y s) x2 s :=
-    C.B_mono_x (C.LW x2 y s) hx s
+  have hstep1 : C.B s (C.LW x1 y s) x1 ≤ C.B s (C.LW x2 y s) x1 :=
+    C.B_mono_v1 s x1 (C.LW_mono_x hx y s)
+  have hstep2 : C.B s (C.LW x2 y s) x1 ≤ C.B s (C.LW x2 y s) x2 :=
+    C.B_mono_x s (C.LW x2 y s) hx
   have hsub := hstep1.trans hstep2
   rw [hs] at hsub
   exact Set.Subset.antisymm (Set.subset_univ _) hsub
@@ -220,86 +222,88 @@ noncomputable def LGF (b : Set S) : Set S := (C.LGFOuter b).gfp
     row-action witness set `w`: `W ↦ A(B(W,x,s),z,s) ∩ A(B(v,x,s),y,s)` -- the first factor is
     `LStepFun`'s own `B_mono_v1`-then-`A_mono_v2` composition, the second is a constant (independent
     of `W`), so the whole map is monotone in `W`. -/
-noncomputable def LFWStep (v : Set A1) (x y z : Set S) (s : S) : Set A1 →o Set A1 where
-  toFun W := C.A (C.B W x s) z s ∩ C.A (C.B v x s) y s
+noncomputable def LFWStep (s : S) (v : Set (A1 s)) (x y z : Set S) : Set (A1 s) →o Set (A1 s) where
+  toFun W := C.A s (C.B s W x) z ∩ C.A s (C.B s v x) y
   monotone' := by
     intro W1 W2 hW a1 ha1
-    exact ⟨C.A_mono_v2 z (C.B_mono_v1 x hW s) s ha1.1, ha1.2⟩
+    exact ⟨C.A_mono_v2 s z (C.B_mono_v1 s x hW) ha1.1, ha1.2⟩
 
 /-- The limit-sure 3-argument predecessor's *inner* row-action witness set, for a fixed outer
     candidate `v` -- unnamed in the Java, the value `w` converges to inside `lpreXYZ`'s inner loop:
     the least fixed point of `LFWStep`. -/
-noncomputable def LFW (v : Set A1) (x y z : Set S) (s : S) : Set A1 := (C.LFWStep v x y z s).lfp
+noncomputable def LFW (s : S) (v : Set (A1 s)) (x y z : Set S) : Set (A1 s) :=
+  (C.LFWStep s v x y z).lfp
 
-theorem LFWStep_mono_v (x y z : Set S) {v1 v2 : Set A1} (hv : v1 ≤ v2) (s : S) (W : Set A1) :
-    C.LFWStep v1 x y z s W ≤ C.LFWStep v2 x y z s W := by
+theorem LFWStep_mono_v (s : S) (x y z : Set S) {v1 v2 : Set (A1 s)} (hv : v1 ≤ v2)
+    (W : Set (A1 s)) :
+    C.LFWStep s v1 x y z W ≤ C.LFWStep s v2 x y z W := by
   intro a1 ha1
-  exact ⟨ha1.1, C.A_mono_v2 y (C.B_mono_v1 x hv s) s ha1.2⟩
+  exact ⟨ha1.1, C.A_mono_v2 s y (C.B_mono_v1 s x hv) ha1.2⟩
 
 /-- **The payoff.** `LFW` is monotone in the outer candidate `v`, for fixed `x`/`y`/`z` -- `v` only
     appears in the constant second factor, via `A_mono_v2`-then-`B_mono_v1` applied at the
     `B(v,x,s)`/`y` call. Needed to bundle the outer (`νV`) level. -/
-theorem LFW_mono_v (x y z : Set S) {v1 v2 : Set A1} (hv : v1 ≤ v2) (s : S) :
-    C.LFW v1 x y z s ≤ C.LFW v2 x y z s :=
-  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_v x y z hv s W)
+theorem LFW_mono_v (s : S) (x y z : Set S) {v1 v2 : Set (A1 s)} (hv : v1 ≤ v2) :
+    C.LFW s v1 x y z ≤ C.LFW s v2 x y z :=
+  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_v s x y z hv W)
 
-theorem LFWStep_mono_x (v : Set A1) (y z : Set S) {x1 x2 : Set S} (hx : x1 ≤ x2) (s : S)
-    (W : Set A1) : C.LFWStep v x1 y z s W ≤ C.LFWStep v x2 y z s W := by
+theorem LFWStep_mono_x (s : S) (v : Set (A1 s)) (y z : Set S) {x1 x2 : Set S} (hx : x1 ≤ x2)
+    (W : Set (A1 s)) : C.LFWStep s v x1 y z W ≤ C.LFWStep s v x2 y z W := by
   intro a1 ha1
-  exact ⟨C.A_mono_v2 z (C.B_mono_x W hx s) s ha1.1, C.A_mono_v2 y (C.B_mono_x v hx s) s ha1.2⟩
+  exact ⟨C.A_mono_v2 s z (C.B_mono_x s W hx) ha1.1, C.A_mono_v2 s y (C.B_mono_x s v hx) ha1.2⟩
 
 /-- **The payoff.** `LFW` is monotone in `x`, for fixed `v`/`y`/`z` -- unlike `v`/`y`/`z`, `x`
     appears in *both* factors (every `B` call reads it), so both move: `B_mono_x` then `A_mono_v2`
     at the first factor's `B(W,x,s)`/`z` call, and again at the second factor's `B(v,x,s)`/`y`
     call. -/
-theorem LFW_mono_x (v : Set A1) (y z : Set S) {x1 x2 : Set S} (hx : x1 ≤ x2) (s : S) :
-    C.LFW v x1 y z s ≤ C.LFW v x2 y z s :=
-  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_x v y z hx s W)
+theorem LFW_mono_x (s : S) (v : Set (A1 s)) (y z : Set S) {x1 x2 : Set S} (hx : x1 ≤ x2) :
+    C.LFW s v x1 y z ≤ C.LFW s v x2 y z :=
+  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_x s v y z hx W)
 
-theorem LFWStep_mono_y (v : Set A1) (x z : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (s : S)
-    (W : Set A1) : C.LFWStep v x y1 z s W ≤ C.LFWStep v x y2 z s W := by
+theorem LFWStep_mono_y (s : S) (v : Set (A1 s)) (x z : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2)
+    (W : Set (A1 s)) : C.LFWStep s v x y1 z W ≤ C.LFWStep s v x y2 z W := by
   intro a1 ha1
-  exact ⟨ha1.1, C.A_mono_y (C.B v x s) hy s ha1.2⟩
+  exact ⟨ha1.1, C.A_mono_y s (C.B s v x) hy ha1.2⟩
 
 /-- **The payoff.** `LFW` is monotone in `y`, for fixed `v`/`x`/`z` -- `y` only appears in the
     constant second factor's own target slot, via `A_mono_y` at the `B(v,x,s)`/`y` call. -/
-theorem LFW_mono_y (v : Set A1) (x z : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (s : S) :
-    C.LFW v x y1 z s ≤ C.LFW v x y2 z s :=
-  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_y v x z hy s W)
+theorem LFW_mono_y (s : S) (v : Set (A1 s)) (x z : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) :
+    C.LFW s v x y1 z ≤ C.LFW s v x y2 z :=
+  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_y s v x z hy W)
 
-theorem LFWStep_mono_z (v : Set A1) (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2) (s : S)
-    (W : Set A1) : C.LFWStep v x y z1 s W ≤ C.LFWStep v x y z2 s W := by
+theorem LFWStep_mono_z (s : S) (v : Set (A1 s)) (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2)
+    (W : Set (A1 s)) : C.LFWStep s v x y z1 W ≤ C.LFWStep s v x y z2 W := by
   intro a1 ha1
-  exact ⟨C.A_mono_y (C.B W x s) hz s ha1.1, ha1.2⟩
+  exact ⟨C.A_mono_y s (C.B s W x) hz ha1.1, ha1.2⟩
 
 /-- **The payoff.** `LFW` is monotone in `z`, for fixed `v`/`x`/`y` -- `z` only appears in the
     `W`-dependent first factor's own target slot, via `A_mono_y` at the `B(W,x,s)`/`z` call. -/
-theorem LFW_mono_z (v : Set A1) (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2) (s : S) :
-    C.LFW v x y z1 s ≤ C.LFW v x y z2 s :=
-  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_z v x y hz s W)
+theorem LFW_mono_z (s : S) (v : Set (A1 s)) (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2) :
+    C.LFW s v x y z1 ≤ C.LFW s v x y z2 :=
+  OrderHom.lfp_mono_of_le (fun W => C.LFWStep_mono_z s v x y hz W)
 
 /-- `lpreXYZ`'s outer step, for a fixed state `s`: `V ↦ LFW(V,x,y,z,s)`, the inner `μW` fixed point
     read as a function of the outer candidate `V` -- monotone via `LFW_mono_v`, needed to bundle the
     outer (`νV`) level. -/
-noncomputable def LFVStep (x y z : Set S) (s : S) : Set A1 →o Set A1 where
-  toFun V := C.LFW V x y z s
-  monotone' := fun _v1 _v2 hv => C.LFW_mono_v x y z hv s
+noncomputable def LFVStep (x y z : Set S) (s : S) : Set (A1 s) →o Set (A1 s) where
+  toFun V := C.LFW s V x y z
+  monotone' := fun _v1 _v2 hv => C.LFW_mono_v s x y z hv
 
 /-- The limit-sure 3-argument predecessor's *outer* row-action witness set at state `s`, one whole
     fixed-point layer deeper than `AFV`: the greatest fixed point of `LFVStep`. -/
-noncomputable def LFV (x y z : Set S) (s : S) : Set A1 := (C.LFVStep x y z s).gfp
+noncomputable def LFV (x y z : Set S) (s : S) : Set (A1 s) := (C.LFVStep x y z s).gfp
 
 theorem LFV_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y z : Set S) (s : S) :
     C.LFV x1 y z s ≤ C.LFV x2 y z s :=
-  OrderHom.gfp_mono_of_le (fun V => C.LFW_mono_x V y z hx s)
+  OrderHom.gfp_mono_of_le (fun V => C.LFW_mono_x s V y z hx)
 
 theorem LFV_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (z : Set S) (s : S) :
     C.LFV x y1 z s ≤ C.LFV x y2 z s :=
-  OrderHom.gfp_mono_of_le (fun V => C.LFW_mono_y V x z hy s)
+  OrderHom.gfp_mono_of_le (fun V => C.LFW_mono_y s V x z hy)
 
 theorem LFV_mono_z (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2) (s : S) :
     C.LFV x y z1 s ≤ C.LFV x y z2 s :=
-  OrderHom.gfp_mono_of_le (fun V => C.LFW_mono_z V x y hz s)
+  OrderHom.gfp_mono_of_le (fun V => C.LFW_mono_z s V x y hz)
 
 /-- The limit-sure 3-argument predecessor operator (`LFpre1`/`lpreXYZ` in the paper and in the
     Java): `s` is in `LFpre1 x y z` iff its outer row-action witness set `LFV x y z s` is nonempty,

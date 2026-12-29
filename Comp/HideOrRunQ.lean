@@ -109,7 +109,7 @@ def kernel : HR → Bool → Bool → (HR → ℚ)
   | .dead, _, _ => dirac .dead
 
 /-- The game. Rewards are unused by the qualitative operators. -/
-def game : CsgQ HR Bool Bool where
+def game : CsgQ HR (fun _ => Bool) (fun _ => Bool) where
   K := kernel
   r := fun _ _ _ => 0
 

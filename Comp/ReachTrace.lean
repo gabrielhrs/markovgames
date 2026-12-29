@@ -82,8 +82,9 @@ theorem le_castIcc_of_eq_one (v : S → ℚ) (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s
 
 end Start
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq S] [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S] [DecidableEq S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-! ## One checked step -/
 
@@ -91,19 +92,19 @@ variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [
     elsewhere `w s` is the value of state `s`'s reachability stage game against `v`, certified by
     the strategies `p s` and `q s`. A finite conjunction of rational comparisons. -/
 def ReachStep (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ)
-    (p : S → A1 → ℚ) (q : S → A2 → ℚ) : Prop :=
+    (p : ∀ s, A1 s → ℚ) (q : ∀ s, A2 s → ℚ) : Prop :=
   ∀ s, (s ∈ target → w s = 1) ∧
     (s ∉ target → (G.reachGameQ s v).ValueCert (w s) (p s) (q s))
 
-instance (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (p : S → A1 → ℚ)
-    (q : S → A2 → ℚ) : Decidable (G.ReachStep target v w p q) := by
+instance (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (p : ∀ s, A1 s → ℚ)
+    (q : ∀ s, A2 s → ℚ) : Decidable (G.ReachStep target v w p q) := by
   unfold ReachStep
   infer_instance
 
 /-- A checked step computes the operator: at every state, the real reachability operator applied
     to `v` returns `w`. The two cases are `reachOp_coe_of_goal` and `reachOp_coe_of_valueCert`. -/
 theorem reachOp_coe_of_reachStep (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) {v w : S → ℚ} {p : S → A1 → ℚ} {q : S → A2 → ℚ}
+    (target : Finset S) {v w : S → ℚ} {p : ∀ s, A1 s → ℚ} {q : ∀ s, A2 s → ℚ}
     (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) (hstep : G.ReachStep target v w p q) (s : S) :
     ((((G.toCSG h).reachOp (· ∈ target) (toCSG_r_zero G h hrf)) (castIcc v h0 h1) s : ℝ))
       = ((w s : ℚ) : ℝ) := by
@@ -118,7 +119,7 @@ omit [DecidableEq S] in
     operator's carrier is `S → Set.Icc 0 1`. So a trace needs the two bounds only of its starting
     vector. The statement mentions no decidability, so the proof takes it classically. -/
 theorem reachStep_bounds (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) {v w : S → ℚ} {p : S → A1 → ℚ} {q : S → A2 → ℚ}
+    (target : Finset S) {v w : S → ℚ} {p : ∀ s, A1 s → ℚ} {q : ∀ s, A2 s → ℚ}
     (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) (hstep : G.ReachStep target v w p q) :
     (∀ s, 0 ≤ w s) ∧ ∀ s, w s ≤ 1 := by
   classical
@@ -140,7 +141,7 @@ theorem reachStep_bounds (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFr
     is checked, then `vs n` is below the reachability value. Induction on `n` with
     `le_lfp_of_step`; the bounds on `vs n` come out of the induction with it. -/
 theorem le_lfp_of_steps (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) (vs : ℕ → S → ℚ) (ps : ℕ → S → A1 → ℚ) (qs : ℕ → S → A2 → ℚ) (n : ℕ)
+    (target : Finset S) (vs : ℕ → S → ℚ) (ps : ℕ → ∀ s, A1 s → ℚ) (qs : ℕ → ∀ s, A2 s → ℚ) (n : ℕ)
     (h0 : ∀ s, 0 ≤ vs 0 s) (h1 : ∀ s, vs 0 s ≤ 1)
     (hstart : castIcc (vs 0) h0 h1
       ≤ ((G.toCSG h).reachOp (· ∈ target) (toCSG_r_zero G h hrf)).lfp)
@@ -161,7 +162,7 @@ theorem le_lfp_of_steps (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFre
     is checked, then `vs n` is above the reachability value. The mirror of `le_lfp_of_steps`, with
     `lfp_le_of_step`. -/
 theorem lfp_le_of_steps (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) (vs : ℕ → S → ℚ) (ps : ℕ → S → A1 → ℚ) (qs : ℕ → S → A2 → ℚ) (n : ℕ)
+    (target : Finset S) (vs : ℕ → S → ℚ) (ps : ℕ → ∀ s, A1 s → ℚ) (qs : ℕ → ∀ s, A2 s → ℚ) (n : ℕ)
     (h0 : ∀ s, 0 ≤ vs 0 s) (h1 : ∀ s, vs 0 s ≤ 1)
     (hstart : ((G.toCSG h).reachOp (· ∈ target) (toCSG_r_zero G h hrf)).lfp
       ≤ castIcc (vs 0) h0 h1)
@@ -186,8 +187,8 @@ theorem lfp_le_of_steps (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFre
     denotes lies between the two vectors at every state. The two step counts are independent. -/
 theorem answers_reach_of_steps (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
     (target : Finset S)
-    (lo : ℕ → S → ℚ) (lp : ℕ → S → A1 → ℚ) (lq : ℕ → S → A2 → ℚ) (n : ℕ)
-    (hi : ℕ → S → ℚ) (up : ℕ → S → A1 → ℚ) (uq : ℕ → S → A2 → ℚ) (m : ℕ)
+    (lo : ℕ → S → ℚ) (lp : ℕ → ∀ s, A1 s → ℚ) (lq : ℕ → ∀ s, A2 s → ℚ) (n : ℕ)
+    (hi : ℕ → S → ℚ) (up : ℕ → ∀ s, A1 s → ℚ) (uq : ℕ → ∀ s, A2 s → ℚ) (m : ℕ)
     (hlo0 : ∀ s, lo 0 s = 0)
     (hlo : ∀ k < n, G.ReachStep target (lo k) (lo (k + 1)) (lp k) (lq k))
     (hhi0 : ∀ s, hi 0 s = 1)
@@ -210,7 +211,7 @@ theorem answers_reach_of_steps (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.Re
     carried from the `Finset` operator by `Qual.coe_pre1`. This is the starting hypothesis of an
     upper chain. -/
 theorem lfp_le_castIcc_of_avoid (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) (supp : S → A1 → A2 → Finset S)
+    (target : Finset S) (supp : ∀ s, A1 s → A2 s → Finset S)
     (hsupp : ∀ s a1 a2, ((G.toCSG h).K s a1 a2).support = (↑(supp s a1 a2) : Set S))
     (z : Finset S) (hz : z ⊆ Qual.pre1 supp z) (hdisj : ∀ s ∈ z, s ∉ target)
     (v : S → ℚ) (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1)
@@ -232,11 +233,11 @@ theorem lfp_le_castIcc_of_avoid (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.R
     and satisfy `z ⊆ Qual.pre1 supp z`, for a support table `supp` of the game; both are decidable
     and involve no arithmetic. With `z = ∅` this is `answers_reach_of_steps`. -/
 theorem answers_reach_of_steps_avoiding (G : CsgQ S A1 A2) (h : G.WellFormed)
-    (hrf : G.RewardFree) (target : Finset S) (supp : S → A1 → A2 → Finset S)
+    (hrf : G.RewardFree) (target : Finset S) (supp : ∀ s, A1 s → A2 s → Finset S)
     (hsupp : ∀ s a1 a2, ((G.toCSG h).K s a1 a2).support = (↑(supp s a1 a2) : Set S))
     (z : Finset S) (hz : z ⊆ Qual.pre1 supp z) (hdisj : ∀ s ∈ z, s ∉ target)
-    (lo : ℕ → S → ℚ) (lp : ℕ → S → A1 → ℚ) (lq : ℕ → S → A2 → ℚ) (n : ℕ)
-    (hi : ℕ → S → ℚ) (up : ℕ → S → A1 → ℚ) (uq : ℕ → S → A2 → ℚ) (m : ℕ)
+    (lo : ℕ → S → ℚ) (lp : ℕ → ∀ s, A1 s → ℚ) (lq : ℕ → ∀ s, A2 s → ℚ) (n : ℕ)
+    (hi : ℕ → S → ℚ) (up : ℕ → ∀ s, A1 s → ℚ) (uq : ℕ → ∀ s, A2 s → ℚ) (m : ℕ)
     (hlo0 : ∀ s, lo 0 s = 0)
     (hlo : ∀ k < n, G.ReachStep target (lo k) (lo (k + 1)) (lp k) (lq k))
     (hhi0 : ∀ s, hi 0 s = if s ∈ z then 0 else 1)

@@ -160,7 +160,7 @@ def chainK : Chain → Bool → Bool → (Chain → ℚ)
 
 /-- The game. Rewards are irrelevant to the qualitative operators -- they never read `r` -- so they
     are all zero. -/
-def chainGame : CsgQ Chain Bool Bool where
+def chainGame : CsgQ Chain (fun _ => Bool) (fun _ => Bool) where
   K := chainK
   r := fun _ _ _ => 0
 

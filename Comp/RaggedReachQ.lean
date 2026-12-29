@@ -108,7 +108,7 @@ theorem ragged_reach_standoff :
 
 /-! ## Tightening the upper run -/
 
-#eval ragged.gRegionTr ragged_shape (Finset.univ \ raggedTarget)
+#eval Qual.gRegion (ragged.supportOf ragged_shape) (Finset.univ \ raggedTarget)
 -- expect: {2, 3}    the set `raggedAvoid` below
 
 /-- Where the row player can surely keep the play away from the goal: state `2` and the sink. -/
@@ -131,7 +131,7 @@ theorem ragged_reach_tight :
     ragged.toCsgQ.Answers ragged_wf (Objective.reach raggedTarget)
       (Answer.interval (raggedLo.val 4) (raggedHiTight.val 1)) :=
   ragged.answers_reach_of_runs_avoiding ragged_shape ragged_stochastic ragged_nonzero
-    ragged_rewardFree raggedTarget raggedAvoid (by decide) (by decide)
+    ragged_rewardFree raggedTarget raggedAvoid (by decide +kernel) (by decide +kernel)
     raggedLo raggedHiTight 4 1 (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
 

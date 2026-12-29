@@ -134,7 +134,7 @@ noncomputable def rpsK : RPSState → RPSAction → RPSAction → PMF RPSState
 noncomputable def rpsR : RPSState → RPSAction → RPSAction → ℝ := fun _ _ _ => 0
 
 /-- Rock-paper-scissors as a `CSG`. -/
-noncomputable def rpsCSG : CSG RPSState RPSAction RPSAction where
+noncomputable def rpsCSG : CSG RPSState (fun _ => RPSAction) (fun _ => RPSAction) where
   K := rpsK
   r := rpsR
 

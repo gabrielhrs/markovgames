@@ -14,10 +14,10 @@ The one place the qualitative line touches a probability. `PMF.support` is the s
 every qualitative operator in `Csg/` rests on:
 
 * `Csg/QualitativeSure.lean`'s `Pre1 x = {s | ∃ a1, ∀ a2, (K s a1 a2).support ⊆ x}`;
-* `Csg/QualitativeAlmostSure.lean`'s `A v2 y s = {a1 | ∀ a2, a2 ∈ v2 ∨ (K s a1 a2).support ⊆ y}`
-  and `B v1 x s = {a2 | ∃ a1 ∈ v1, ((K s a1 a2).support ∩ x).Nonempty}`;
-* `Csg/QualitativeLimitSure.lean`'s `LW`/`Lpre1`, nested fixed points over `Set A1` built from `A`
-  and `B`.
+* `Csg/QualitativeAlmostSure.lean`'s `A s v2 y = {a1 | ∀ a2, a2 ∈ v2 ∨ (K s a1 a2).support ⊆ y}`
+  and `B s v1 x = {a2 | ∃ a1 ∈ v1, ((K s a1 a2).support ∩ x).Nonempty}`;
+* `Csg/QualitativeLimitSure.lean`'s `LW`/`Lpre1`, nested fixed points over `Set (A1 s)` built
+  from `A` and `B`.
 
 Everything else in that line is set operations, quantifiers over `Fintype`s, and fixed points;
 none of it calls `MatrixGame.value`, and there is no linear programming anywhere in it. So the
@@ -42,17 +42,18 @@ open Csg
 
 namespace CsgQ
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-! ## Support, as a decidable set -/
 
 /-- The support of a rational kernel row: the states it gives nonzero weight. Decidable, unlike
     `PMF.support`, whose membership is a disequality in `ℝ≥0∞`. -/
-def supportQ (G : CsgQ S A1 A2) (s : S) (a1 : A1) (a2 : A2) : Set S :=
+def supportQ (G : CsgQ S A1 A2) (s : S) (a1 : A1 s) (a2 : A2 s) : Set S :=
   {s' | G.K s a1 a2 s' ≠ 0}
 
-instance (G : CsgQ S A1 A2) (s : S) (a1 : A1) (a2 : A2) :
+instance (G : CsgQ S A1 A2) (s : S) (a1 : A1 s) (a2 : A2 s) :
     DecidablePred (· ∈ G.supportQ s a1 a2) := fun _ => by
   unfold supportQ
   infer_instance
@@ -62,7 +63,7 @@ instance (G : CsgQ S A1 A2) (s : S) (a1 : A1) (a2 : A2) :
 
     `ENNReal.ofReal x = 0 ↔ x ≤ 0`, so nonzero mass means a strictly positive rational weight, which
     given `WellFormed`'s nonnegativity is the same as a nonzero one. -/
-theorem toPMF_support (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1) (a2 : A2) :
+theorem toPMF_support (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1 s) (a2 : A2 s) :
     (G.toPMF h s a1 a2).support = G.supportQ s a1 a2 := by
   ext s'
   have happ : G.toPMF h s a1 a2 s' = ENNReal.ofReal ((G.K s a1 a2 s' : ℚ) : ℝ) := by
@@ -83,24 +84,24 @@ theorem toPMF_support (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1) (a
 
 /-- The support of a rational kernel row as a `Finset`: `supportQ` with the states collected rather
     than merely testable. Computable, since it touches nothing but the rational table `G.K`. -/
-def supportF (G : CsgQ S A1 A2) (s : S) (a1 : A1) (a2 : A2) : Finset S :=
+def supportF (G : CsgQ S A1 A2) (s : S) (a1 : A1 s) (a2 : A2 s) : Finset S :=
   Finset.univ.filter fun s' => G.K s a1 a2 s' ≠ 0
 
 /-- `supportF` is `supportQ` under `Finset.coe`. -/
 @[simp]
-theorem coe_supportF (G : CsgQ S A1 A2) (s : S) (a1 : A1) (a2 : A2) :
+theorem coe_supportF (G : CsgQ S A1 A2) (s : S) (a1 : A1 s) (a2 : A2 s) :
     (↑(G.supportF s a1 a2) : Set S) = G.supportQ s a1 a2 := by
   ext s'
   simp [supportF, supportQ]
 
 @[simp]
-theorem mem_supportF (G : CsgQ S A1 A2) (s : S) (a1 : A1) (a2 : A2) (s' : S) :
+theorem mem_supportF (G : CsgQ S A1 A2) (s : S) (a1 : A1 s) (a2 : A2 s) (s' : S) :
     s' ∈ G.supportF s a1 a2 ↔ G.K s a1 a2 s' ≠ 0 := by
   simp [supportF]
 
 /-- **`supportF` is the support of the game `G` denotes.** `toPMF_support` composed with
     `coe_supportF`, and the form `Comp/QualBridge.lean` takes as its hypothesis. -/
-theorem toCSG_support (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1) (a2 : A2) :
+theorem toCSG_support (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1 s) (a2 : A2 s) :
     ((G.toCSG h).K s a1 a2).support = (↑(G.supportF s a1 a2) : Set S) := by
   rw [coe_supportF]
   exact toPMF_support G h s a1 a2

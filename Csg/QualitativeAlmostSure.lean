@@ -33,8 +33,9 @@ unchanged, exactly as the sure-mode `SGF` (`Csg.QualitativeSure`) already does.
 namespace Csg
 namespace CSG
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 variable (C : CSG S A1 A2)
 
 /-! ## `A`/`B`, the one-step combinators -/
@@ -42,13 +43,13 @@ variable (C : CSG S A1 A2)
 /-- The almost-sure one-step "which row actions are safe" combinator (`A` in the paper and in the
     Java): row action `a1` at state `s` qualifies against target `y`, columns in `v2` excused, if
     *every* other column response `a2` still forces the outcome's support into `y`. -/
-noncomputable def A (v2 : Set A2) (y : Set S) (s : S) : Set A1 :=
+noncomputable def A (s : S) (v2 : Set (A2 s)) (y : Set S) : Set (A1 s) :=
   {a1 | ∀ a2, a2 ∈ v2 ∨ (C.K s a1 a2).support ⊆ y}
 
 /-- **The payoff.** `A` is monotone in `y`, for fixed `v2`: a wider `y` only makes "support ⊆ y"
     easier for a row action already excused nowhere. -/
-theorem A_mono_y (v2 : Set A2) {y1 y2 : Set S} (hy : y1 ≤ y2) (s : S) :
-    C.A v2 y1 s ≤ C.A v2 y2 s := by
+theorem A_mono_y (s : S) (v2 : Set (A2 s)) {y1 y2 : Set S} (hy : y1 ≤ y2) :
+    C.A s v2 y1 ≤ C.A s v2 y2 := by
   intro a1 ha1 a2
   rcases ha1 a2 with h | h
   · exact Or.inl h
@@ -57,21 +58,21 @@ theorem A_mono_y (v2 : Set A2) {y1 y2 : Set S} (hy : y1 ≤ y2) (s : S) :
 /-- The almost-sure one-step "which column actions can escape" combinator (`B` in the paper and in
     the Java): column action `a2` at state `s` can escape into `x` if *some* row action in `v1`
     gives an outcome whose support meets `x`. -/
-noncomputable def B (v1 : Set A1) (x : Set S) (s : S) : Set A2 :=
+noncomputable def B (s : S) (v1 : Set (A1 s)) (x : Set S) : Set (A2 s) :=
   {a2 | ∃ a1 ∈ v1, ((C.K s a1 a2).support ∩ x).Nonempty}
 
 /-- **The payoff.** `B` is monotone in `v1`, for fixed `x`: a wider row-action pool only adds more
     ways for a column action to escape. -/
-theorem B_mono_v1 (x : Set S) {v1 v1' : Set A1} (hv : v1 ≤ v1') (s : S) :
-    C.B v1 x s ≤ C.B v1' x s := by
+theorem B_mono_v1 (s : S) (x : Set S) {v1 v1' : Set (A1 s)} (hv : v1 ≤ v1') :
+    C.B s v1 x ≤ C.B s v1' x := by
   intro a2 ha2
   obtain ⟨a1, ha1, hne⟩ := ha2
   exact ⟨a1, hv ha1, hne⟩
 
 /-- **The payoff.** `B` is monotone in `x`, for fixed `v1`: a wider escape target only makes
     "support meets `x`" easier. -/
-theorem B_mono_x (v1 : Set A1) {x1 x2 : Set S} (hx : x1 ≤ x2) (s : S) :
-    C.B v1 x1 s ≤ C.B v1 x2 s := by
+theorem B_mono_x (s : S) (v1 : Set (A1 s)) {x1 x2 : Set S} (hx : x1 ≤ x2) :
+    C.B s v1 x1 ≤ C.B s v1 x2 := by
   intro a2 ha2
   obtain ⟨a1, ha1, s', hs'⟩ := ha2
   exact ⟨a1, ha1, s', hs'.1, hx hs'.2⟩
@@ -81,7 +82,7 @@ theorem B_mono_x (v1 : Set A1) {x1 x2 : Set S} (hx : x1 ≤ x2) (s : S) :
     make the intersection nonempty, regardless of the row-action pool `v1`. Needed wherever a
     fixed-point iteration for an `Apre1`/`Lpre1`-style operator starts its escape target from `⊥`
     (i.e. `∅`). -/
-theorem B_empty_x (v1 : Set A1) (s : S) : C.B v1 (∅ : Set S) s = ∅ := by
+theorem B_empty_x (s : S) (v1 : Set (A1 s)) : C.B s v1 (∅ : Set S) = ∅ := by
   ext a2
   simp only [Set.mem_empty_iff_false, iff_false]
   rintro ⟨a1, _, hne⟩
@@ -92,8 +93,8 @@ theorem B_empty_x (v1 : Set A1) (s : S) : C.B v1 (∅ : Set S) s = ∅ := by
     when the row-action pool itself is empty: there is no `a1` to witness the existential at all,
     regardless of the escape target `x`. Needed wherever a fixed-point iteration for an
     `Apre1`/`Lpre1`-style *inner* row-action step (`LStep`/`LFWStep`) starts from `⊥` (i.e. `∅`) on
-    `Set A1`. -/
-theorem B_empty_v1 (x : Set S) (s : S) : C.B (∅ : Set A1) x s = ∅ := by
+    `Set (A1 s)`. -/
+theorem B_empty_v1 (x : Set S) (s : S) : C.B s (∅ : Set (A1 s)) x = ∅ := by
   ext a2
   simp only [Set.mem_empty_iff_false, iff_false]
   rintro ⟨a1, ha1, _⟩
@@ -104,7 +105,7 @@ theorem B_empty_v1 (x : Set S) (s : S) : C.B (∅ : Set A1) x s = ∅ := by
     `v2 = univ`, so the `∀a2, a2 ∈ v2 ∨ ...` condition needs no support check at all, and holds for
     *every* row action `a1`. Needed wherever a fixed-point iteration threading a *growing* excused
     set (`AFV`/`LFV`'s own inner steps) reaches `univ`. -/
-theorem A_univ_v2 (y : Set S) (s : S) : C.A (Set.univ : Set A2) y s = Set.univ := by
+theorem A_univ_v2 (y : Set S) (s : S) : C.A s (Set.univ : Set (A2 s)) y = Set.univ := by
   apply Set.eq_univ_of_forall
   intro a1 a2
   exact Or.inl (Set.mem_univ a2)
@@ -114,8 +115,8 @@ theorem A_univ_v2 (y : Set S) (s : S) : C.A (Set.univ : Set A2) y s = Set.univ :
     `A`/`B` `Apre1` never needs (it only ever calls `A` with `v2 = ∅` fixed) -- needed once `AFpre1`
     below, and separately `Lpre1` (`Csg.QualitativeLimitSure`), thread a *growing* set through this
     slot inside their own fixed points. -/
-theorem A_mono_v2 (y : Set S) {v2 v2' : Set A2} (hv : v2 ≤ v2') (s : S) :
-    C.A v2 y s ≤ C.A v2' y s := by
+theorem A_mono_v2 (s : S) (y : Set S) {v2 v2' : Set (A2 s)} (hv : v2 ≤ v2') :
+    C.A s v2 y ≤ C.A s v2' y := by
   intro a1 ha1 a2
   rcases ha1 a2 with h | h
   · exact Or.inl (hv h)
@@ -129,14 +130,14 @@ theorem A_mono_v2 (y : Set S) {v2 v2' : Set A2} (hv : v2 ≤ v2') (s : S) :
     Uses `A` with `v2 = ∅`, exactly matching the Java's own `A(mdist, new BitSet(), y)` call inside
     `apreXY`. -/
 noncomputable def Apre1 (x y : Set S) : Set S :=
-  {s | C.B (C.A ∅ y s) x s = Set.univ}
+  {s | C.B s (C.A s ∅ y) x = Set.univ}
 
 /-- **The payoff.** `Apre1` is monotone in `x`, for fixed `y`: `B_mono_x` applied at the (already
     full) escape set, then squeezed back to equality against `Set.univ` from both sides. -/
 theorem Apre1_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y : Set S) :
     C.Apre1 x1 y ≤ C.Apre1 x2 y := by
   intro s hs
-  have hsub : C.B (C.A ∅ y s) x1 s ≤ C.B (C.A ∅ y s) x2 s := C.B_mono_x (C.A ∅ y s) hx s
+  have hsub : C.B s (C.A s ∅ y) x1 ≤ C.B s (C.A s ∅ y) x2 := C.B_mono_x s (C.A s ∅ y) hx
   rw [hs] at hsub
   exact Set.Subset.antisymm (Set.subset_univ _) hsub
 
@@ -146,8 +147,8 @@ theorem Apre1_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y : Set S) :
 theorem Apre1_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) :
     C.Apre1 x y1 ≤ C.Apre1 x y2 := by
   intro s hs
-  have hsub : C.B (C.A ∅ y1 s) x s ≤ C.B (C.A ∅ y2 s) x s :=
-    C.B_mono_v1 x (C.A_mono_y ∅ hy s) s
+  have hsub : C.B s (C.A s ∅ y1) x ≤ C.B s (C.A s ∅ y2) x :=
+    C.B_mono_v1 s x (C.A_mono_y s ∅ hy)
   rw [hs] at hsub
   exact Set.Subset.antisymm (Set.subset_univ _) hsub
 
@@ -236,21 +237,21 @@ noncomputable def AGF (b : Set S) : Set S := (C.AGFOuter b).gfp
 /-- The per-state step whose greatest fixed point is `apreXYZ`'s own row-action witness set `v`:
     `V ↦ A(∅,z,s) ∩ A(B(V,x,s), y, s)` -- the first factor is a constant (independent of `V`), the
     second is `B_mono_v1`-then-`A_mono_v2` composed, so the whole map is monotone in `V`. -/
-noncomputable def AFVStep (x y z : Set S) (s : S) : Set A1 →o Set A1 where
-  toFun V := C.A ∅ z s ∩ C.A (C.B V x s) y s
+noncomputable def AFVStep (x y z : Set S) (s : S) : Set (A1 s) →o Set (A1 s) where
+  toFun V := C.A s ∅ z ∩ C.A s (C.B s V x) y
   monotone' := by
     intro V1 V2 hV a1 ha1
-    exact ⟨ha1.1, C.A_mono_v2 y (C.B_mono_v1 x hV s) s ha1.2⟩
+    exact ⟨ha1.1, C.A_mono_v2 s y (C.B_mono_v1 s x hV) ha1.2⟩
 
 /-- The almost-sure 3-argument predecessor's row-action witness set at state `s` -- unnamed in the
     Java, the value `v` converges to inside `apreXYZ`'s loop: the greatest fixed point of
     `AFVStep`. -/
-noncomputable def AFV (x y z : Set S) (s : S) : Set A1 := (C.AFVStep x y z s).gfp
+noncomputable def AFV (x y z : Set S) (s : S) : Set (A1 s) := (C.AFVStep x y z s).gfp
 
-theorem AFVStepFun_mono_z (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2) (s : S) (V : Set A1) :
+theorem AFVStepFun_mono_z (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2) (s : S) (V : Set (A1 s)) :
     C.AFVStep x y z1 s V ≤ C.AFVStep x y z2 s V := by
   intro a1 ha1
-  exact ⟨C.A_mono_y ∅ hz s ha1.1, ha1.2⟩
+  exact ⟨C.A_mono_y s ∅ hz ha1.1, ha1.2⟩
 
 /-- **The payoff.** `AFV` is monotone in `z`, for fixed `x`/`y` -- `z` only appears in the constant
     first factor, via `A_mono_y` applied at the `∅`/`z` call. -/
@@ -259,9 +260,9 @@ theorem AFV_mono_z (x y : Set S) {z1 z2 : Set S} (hz : z1 ≤ z2) (s : S) :
   OrderHom.gfp_mono_of_le (fun V => C.AFVStepFun_mono_z x y hz s V)
 
 theorem AFVStepFun_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (z : Set S) (s : S)
-    (V : Set A1) : C.AFVStep x y1 z s V ≤ C.AFVStep x y2 z s V := by
+    (V : Set (A1 s)) : C.AFVStep x y1 z s V ≤ C.AFVStep x y2 z s V := by
   intro a1 ha1
-  exact ⟨ha1.1, C.A_mono_y (C.B V x s) hy s ha1.2⟩
+  exact ⟨ha1.1, C.A_mono_y s (C.B s V x) hy ha1.2⟩
 
 /-- **The payoff.** `AFV` is monotone in `y`, for fixed `x`/`z` -- `y` only appears in the second
     factor's own target slot, via `A_mono_y` applied at the `B(V,x,s)`/`y` call. -/
@@ -269,13 +270,13 @@ theorem AFV_mono_y (x : Set S) {y1 y2 : Set S} (hy : y1 ≤ y2) (z : Set S) (s :
     C.AFV x y1 z s ≤ C.AFV x y2 z s :=
   OrderHom.gfp_mono_of_le (fun V => C.AFVStepFun_mono_y x hy z s V)
 
-theorem AFVStepFun_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y z : Set S) (s : S) (V : Set A1) :
+theorem AFVStepFun_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y z : Set S) (s : S) (V : Set (A1 s)) :
     C.AFVStep x1 y z s V ≤ C.AFVStep x2 y z s V := by
   intro a1 ha1
-  exact ⟨ha1.1, C.A_mono_v2 y (C.B_mono_x V hx s) s ha1.2⟩
+  exact ⟨ha1.1, C.A_mono_v2 s y (C.B_mono_x s V hx) ha1.2⟩
 
 /-- **The payoff.** `AFV` is monotone in `x`, for fixed `y`/`z`: the constant first factor
-    (`A ∅ z s`) never calls `B` at all, so it doesn't depend on `x` and transfers unchanged; only
+    (`A s ∅ z`) never calls `B` at all, so it doesn't depend on `x` and transfers unchanged; only
     the second factor's `B(V,x,s)` moves, via `B_mono_x` then `A_mono_v2` exactly as `AFV_mono_y`'s
     proof uses `A_mono_y` at the same slot. -/
 theorem AFV_mono_x {x1 x2 : Set S} (hx : x1 ≤ x2) (y z : Set S) (s : S) :

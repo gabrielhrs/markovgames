@@ -27,11 +27,10 @@ transitions.
 
 **Sparse in the actions too, and for the same reason.** A `Transition` carries the joint action it
 belongs to, so a state stores exactly the transitions it has rather than a dense `[a1][a2]` matrix.
-The enabled action sets are then read off the transitions, and the operators above this file
-quantify over a state's own actions instead of the global namespace -- which matters because PRISM
-names actions globally and enables a handful per state, so the dense form spends almost all of its
-work on pairs that are not available where it is looking. A deterministic model needs no separate
-shape: it is one whose distributions are singletons.
+The actions a state offers each player are then read off its transitions, and they are that
+state's action types in the game the model denotes (`Act1`, `Act2`): PRISM names actions globally
+and enables a handful per state, and a state's stage game has exactly the enabled ones. A
+deterministic model needs no separate shape: it is one whose distributions are singletons.
 
 **State rewards and action rewards, separately.** `Csg.CSG`'s reward is `r : S → A1 → A2 → ℝ`, an
 *action* reward, which already subsumes a state reward -- a state reward is one that happens not to
@@ -52,7 +51,7 @@ would make every table valid and every typo silent.
 **Every condition is a property of transitions that exist.** Each one quantifies over `transOf`,
 so a model can be validated one transition at a time as it is built rather than over the whole
 `|S| × |A1| × |A2|` grid -- and the pairs a model does *not* declare need no condition of their
-own, since padding sends each to a declared transition and a terminal state's self-loop carries
+own, since they are not joint actions of the game, and a terminal state's self-loop carries
 weight `1`. That is why there is no populatedness condition: an empty state is terminal, not
 invalid, and `transOf_ne_nil` is a theorem.
 
@@ -65,13 +64,13 @@ read off a row's keys without the weights being inspected, which is what keeps t
 above the bridge. Each of the three is proved once per model, and the qualitative results above
 them need no rational arithmetic again.
 
-**Why `NeZero` appears, and one practical note.** `Comp/Basic.lean`'s `CsgQ` requires
-`[Nonempty A1] [Nonempty A2]`, and `Fin d.nAct1` is nonempty only when `d.nAct1 ≠ 0`. So `toCsgQ`
-takes `[NeZero d.nAct1]` and `[NeZero d.nAct2]`. At a concrete model these are found from
-the numerals, *provided* the model is declared `abbrev` rather than `def`: the game's type is
-`CsgQ (Fin d.nStates) ..`, so instance search has to see through the projection to reach the
-numeral. Declaring the three `NeZero`s by hand beside the model works too, and does not depend on
-that.
+**Nonempty action types, and one practical note.** `Comp/Basic.lean`'s `CsgQ` requires every
+action type to be nonempty, and `Act1 s` and `Act2 s` are: every state has a transition
+(`transOf_ne_nil`), and a transition names an action for each player. A model's states are
+`Fin d.nStates`, and numerals of that type are found from the model's own numerals *provided* the
+model is declared `abbrev` rather than `def`, or a `NeZero d.nStates` instance is declared beside
+it. The deflation search of `Comp/ReachDeflate.lean` tabulates over `Fin d.nAct1` and
+`Fin d.nAct2` and asks for `NeZero` of those two as well.
 
 **The support, read off the row.** Sparse storage fixes the size of the *model*, but
 `Comp/Qualitative.lean`'s `supportF` is `Finset.univ.filter (· ≠ 0)`, so computing a two-element
@@ -245,8 +244,8 @@ theorem denseOf_ne_zero_iff (n : ℕ) (dist : List (ℕ × ℚ)) (s' : Fin n) :
 /-! ## The sparse shape
 
 A transition carries its own joint action, so a state stores exactly the transitions it has. Two
-consequences: the enabled action sets are read off the transitions rather than declared, and the
-operators above this file quantify over a state's own actions instead of the global namespace. -/
+consequences: the enabled action sets are read off the transitions rather than declared, and a
+state's action types in the denoted game are exactly those sets. -/
 
 /-- One transition: the joint action it belongs to, where it leads, and what it pays.
 
@@ -278,9 +277,8 @@ instance : Inhabited StateEntry := ⟨⟨0, []⟩⟩
     state count is derived from the list, so it cannot disagree with it.
 
     `nAct1`/`nAct2` bound the *global* action namespaces. They are not per-state matrix dimensions:
-    the stage game a state denotes has the value of the game on `enabled1 × enabled2`
-    (`ModelData.stageValue_eq_enabled`, `Comp/ModelDataStage.lean`), and "row" and "column" are
-    reserved for that. -/
+    the stage game of a state is the game on the actions the state lists (`ModelData.Act1`,
+    `ModelData.Act2`), and "row" and "column" are reserved for that. -/
 structure ModelData where
   /-- Size of the row player's global action namespace. -/
   nAct1 : ℕ
@@ -303,10 +301,9 @@ asking the modeller to, which is why there is no "every state is populated" vali
 `transOf_ne_nil` is a theorem, and the three rational conditions hold of the synthesized transition
 for free, its one weight being a literal `1`.
 
-**This is not the padding convention of `pad1`/`pad2` below, and the two must not be confused.** A
-self-loop here is a terminal state's only transition and offers nobody a choice. A self-loop
-standing in for a *disabled action* in a populated state would hand a player a safe move they do
-not have, and could only enlarge `Pre1`; that is why padding duplicates an enabled action instead.
+A self-loop here is a terminal state's only transition and offers nobody a choice. It is never
+supplied for a joint action that a populated state does not list: that would hand a player a safe
+move they do not have.
 
 Everything downstream reads a state's transitions through `transOf`, never through
 `(stateAt s).trans` directly, so the self-loop is not something a later definition can forget. -/
@@ -322,7 +319,7 @@ theorem ModelData.transOf_ne_nil (d : ModelData) (s : ℕ) : d.transOf s ≠ [] 
   unfold ModelData.transOf
   split <;> simp
 
-/-- The head of a state's transitions is one of them -- the fallback `pad1`/`pad2` use. -/
+/-- The head of a state's transitions is one of them. -/
 theorem ModelData.headD_mem (d : ModelData) (s : ℕ) :
     (d.transOf s).headD default ∈ d.transOf s := by
   cases h : d.transOf s with
@@ -349,77 +346,23 @@ theorem ModelData.mem_keys2 (d : ModelData) (s m : ℕ) :
     m ∈ d.keys2 s ↔ ∃ t ∈ d.transOf s, t.act2 = m := by
   simp only [ModelData.keys2, List.mem_toFinset, List.mem_map]
 
-/-! ### Padding, so the denotation is total
+/-! ### The transition of a joint action -/
 
-`Csg.CSG`'s kernel is total in both action types, which is the right shape: enabledness is a
-property of a concrete model, and the game it denotes resolves it, exactly as PRISM resolves guards
-into a transition function. The resolution is *duplication*: a row action not enabled at `s`
-denotes the same transition as a fixed enabled one.
-
-Both the qualitative operators and `MatrixGame.value` are invariant under that -- the former
-because they quantify `∃ a1 ∀ a2` over the action index and a retraction onto the enabled set
-leaves such a quantifier unchanged, the latter because a duplicated row adds no new mixed
-strategy. -/
-
-/-- The row action `a1` denotes at `s`: itself when enabled, and otherwise a fixed enabled one. -/
-def ModelData.pad1 (d : ModelData) (s a1 : ℕ) : ℕ :=
-  if a1 ∈ d.keys1 s then a1 else ((d.transOf s).headD default).act1
-
-/-- The column-side mirror. -/
-def ModelData.pad2 (d : ModelData) (s a2 : ℕ) : ℕ :=
-  if a2 ∈ d.keys2 s then a2 else ((d.transOf s).headD default).act2
-
-/-- The transition for a joint action, after padding. Total; `transAt_mem` says the fall-through to
-    `default` is unreachable for a model of valid shape. -/
+/-- The transition state `s` lists for the joint action `(a1, a2)`. Total, with `default` where the
+    state lists none; `transAt_mem` says that does not happen for two listed actions in a model
+    of valid shape. -/
 def ModelData.transAt (d : ModelData) (s a1 a2 : ℕ) : Transition :=
-  ((d.transOf s).find? fun t => t.act1 == d.pad1 s a1 && t.act2 == d.pad2 s a2).getD default
+  ((d.transOf s).find? fun t => t.act1 == a1 && t.act2 == a2).getD default
 
-/-- `pad1` lands in the state's row-action keys. -/
-theorem ModelData.pad1_mem_keys1 (d : ModelData) (s a1 : ℕ) : d.pad1 s a1 ∈ d.keys1 s := by
-  unfold ModelData.pad1
-  split_ifs with hmem
-  · exact hmem
-  · rw [ModelData.mem_keys1]
-    exact ⟨(d.transOf s).headD default, d.headD_mem s, rfl⟩
+/-- Every state lists a row action: the one its first transition names. -/
+theorem ModelData.exists_mem_keys1 (d : ModelData) (s : ℕ) : ∃ a, a ∈ d.keys1 s :=
+  ⟨((d.transOf s).headD default).act1,
+    (d.mem_keys1 s _).mpr ⟨(d.transOf s).headD default, d.headD_mem s, rfl⟩⟩
 
-/-- The column-side mirror. -/
-theorem ModelData.pad2_mem_keys2 (d : ModelData) (s a2 : ℕ) : d.pad2 s a2 ∈ d.keys2 s := by
-  unfold ModelData.pad2
-  split_ifs with hmem
-  · exact hmem
-  · rw [ModelData.mem_keys2]
-    exact ⟨(d.transOf s).headD default, d.headD_mem s, rfl⟩
-
-/-- An enabled action denotes itself. `split_ifs` leaves one goal, not two: the `if` condition is
-    `h` itself, so the negative branch closes on the spot. -/
-theorem ModelData.pad1_eq_self (d : ModelData) {s a1 : ℕ} (h : a1 ∈ d.keys1 s) :
-    d.pad1 s a1 = a1 := by
-  unfold ModelData.pad1
-  split_ifs
-  rfl
-
-/-- The column-side mirror. -/
-theorem ModelData.pad2_eq_self (d : ModelData) {s a2 : ℕ} (h : a2 ∈ d.keys2 s) :
-    d.pad2 s a2 = a2 := by
-  unfold ModelData.pad2
-  split_ifs
-  rfl
-
-/-- Padding twice is padding once -- it lands in the enabled set, where it is the identity. -/
-theorem ModelData.pad1_idem (d : ModelData) (s a1 : ℕ) : d.pad1 s (d.pad1 s a1) = d.pad1 s a1 :=
-  d.pad1_eq_self (d.pad1_mem_keys1 s a1)
-
-/-- The column-side mirror. -/
-theorem ModelData.pad2_idem (d : ModelData) (s a2 : ℕ) : d.pad2 s (d.pad2 s a2) = d.pad2 s a2 :=
-  d.pad2_eq_self (d.pad2_mem_keys2 s a2)
-
-/-- **Padding invariance.** The transition a joint action denotes is the one its padded
-    representative denotes -- the padding map is a retraction onto the enabled set and the kernel
-    factors through it. -/
-theorem ModelData.transAt_pad (d : ModelData) (s a1 a2 : ℕ) :
-    d.transAt s (d.pad1 s a1) (d.pad2 s a2) = d.transAt s a1 a2 := by
-  unfold ModelData.transAt
-  rw [d.pad1_idem s a1, d.pad2_idem s a2]
+/-- Every state lists a column action. -/
+theorem ModelData.exists_mem_keys2 (d : ModelData) (s : ℕ) : ∃ a, a ∈ d.keys2 s :=
+  ⟨((d.transOf s).headD default).act2,
+    (d.mem_keys2 s _).mpr ⟨(d.transOf s).headD default, d.headD_mem s, rfl⟩⟩
 
 /-! ### Validity
 
@@ -514,221 +457,91 @@ instance (d : ModelData) : Decidable d.Stochastic := by
 theorem ModelData.Stochastic.nonneg {d : ModelData} (h : d.Stochastic) : d.Nonneg :=
   fun s t ht => (h s t ht).1
 
-/-! ### The transition a padded pair selects really is one of the state's -/
+/-! ### The transition of two listed actions is one of the state's -/
 
-/-- **Padding is faithful.** For a model of valid shape the padded pair always matches one of the
-    state's own transitions, so `transAt` never falls through to `default`. This connects the
-    validity conditions, which quantify over `transOf`, to `transAt`. -/
-theorem ModelData.transAt_mem (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) (a1 a2 : ℕ) :
-    d.transAt s a1 a2 ∈ d.transOf s := by
-  obtain ⟨t, ht, h1, h2⟩ := hs.total s _ (d.pad1_mem_keys1 s a1) _ (d.pad2_mem_keys2 s a2)
-  have hne : ((d.transOf s).find? fun u =>
-      u.act1 == d.pad1 s a1 && u.act2 == d.pad2 s a2) ≠ none := by
+/-- For a model of valid shape, the joint action of a listed row action and a listed column
+    action has a transition among the state's own, so `transAt` does not fall through to
+    `default`. This connects the validity conditions, which quantify over `transOf`, to
+    `transAt`. -/
+theorem ModelData.transAt_mem (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) {a1 a2 : ℕ}
+    (h1 : a1 ∈ d.keys1 s) (h2 : a2 ∈ d.keys2 s) : d.transAt s a1 a2 ∈ d.transOf s := by
+  obtain ⟨t, ht, ht1, ht2⟩ := hs.total s a1 h1 a2 h2
+  have hne : ((d.transOf s).find? fun u => u.act1 == a1 && u.act2 == a2) ≠ none := by
     intro hnone
     have hcontra := List.find?_eq_none.mp hnone t ht
-    simp only [h1, h2, beq_self_eq_true, Bool.and_self] at hcontra
+    simp only [ht1, ht2, beq_self_eq_true, Bool.and_self] at hcontra
     exact hcontra trivial
   obtain ⟨u, hu⟩ := Option.ne_none_iff_exists'.mp hne
   unfold ModelData.transAt
   rw [hu]
   exact List.mem_of_find?_eq_some hu
 
-/-- Hence the padded transition's successors are all real states -- `Finset.attachFin`'s side
-    condition. -/
-theorem ModelData.inRange_transAt (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) (a1 a2 : ℕ) :
+/-- The successors a listed joint action names are states of the model. -/
+theorem ModelData.inRange_transAt (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
+    {a1 a2 : ℕ} (h1 : a1 ∈ d.keys1 s) (h2 : a2 ∈ d.keys2 s) :
     ∀ p ∈ (d.transAt s a1 a2).dist, p.1 < d.nStates :=
-  hs.inRange s _ (d.transAt_mem hs s a1 a2)
+  hs.inRange s _ (d.transAt_mem hs s h1 h2)
 
-/-! ## The enabled action sets, and padding invariance in `Fin`
+/-! ## The game a model denotes
 
-What the operators above this file quantify over, and the facts that let a quantifier over a
-state's own actions stand in for one over the global namespace. -/
+At a state `s` each player has exactly the actions the state's transitions name for it, so the
+action types depend on the state: `Act1 s` and `Act2 s` are the subtypes of the action numbers
+listed at `s`. The kernel and the reward of a joint action are those of the transition listed for
+it. No action is added to any state, and the sizes `nAct1`/`nAct2` play no part. -/
 
-/-- A state's row-action keys are all in the global namespace. -/
-theorem ModelData.keys1_lt (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) :
-    ∀ m ∈ d.keys1 s, m < d.nAct1 := by
-  intro m hm
-  rw [ModelData.mem_keys1] at hm
-  obtain ⟨t, ht, rfl⟩ := hm
-  exact (hs.actInRange s t ht).1
+/-- The row actions of state `s`: the action numbers its transitions name for the row player.
+    A definition, not an abbreviation, so that instance search finds `Fintype`, `DecidableEq` and
+    `Nonempty` for it by this name, for a concrete model as for a variable one. -/
+def ModelData.Act1 (d : ModelData) (s : Fin d.nStates) : Type := ↥(d.keys1 s)
 
-/-- The column-side mirror. -/
-theorem ModelData.keys2_lt (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) :
-    ∀ m ∈ d.keys2 s, m < d.nAct2 := by
-  intro m hm
-  rw [ModelData.mem_keys2] at hm
-  obtain ⟨t, ht, rfl⟩ := hm
-  exact (hs.actInRange s t ht).2
+/-- The column actions of state `s`. -/
+def ModelData.Act2 (d : ModelData) (s : Fin d.nStates) : Type := ↥(d.keys2 s)
 
-/-- **The row actions enabled at `s`.** A `Finset (Fin d.nAct1)`, so the operators can quantify
-    over it in place of `Finset.univ`. -/
-def ModelData.enabled1 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) :
-    Finset (Fin d.nAct1) :=
-  Finset.attachFin (d.keys1 s) (d.keys1_lt hs s)
+instance (d : ModelData) (s : Fin d.nStates) : Fintype (d.Act1 s) :=
+  inferInstanceAs (Fintype ↥(d.keys1 s))
 
-/-- The column player's. -/
-def ModelData.enabled2 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) :
-    Finset (Fin d.nAct2) :=
-  Finset.attachFin (d.keys2 s) (d.keys2_lt hs s)
+instance (d : ModelData) (s : Fin d.nStates) : Fintype (d.Act2 s) :=
+  inferInstanceAs (Fintype ↥(d.keys2 s))
 
-@[simp]
-theorem ModelData.mem_enabled1 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a1 : Fin d.nAct1) : a1 ∈ d.enabled1 hs s ↔ (a1 : ℕ) ∈ d.keys1 s := by
-  simp only [ModelData.enabled1, Finset.mem_attachFin]
+instance (d : ModelData) (s : Fin d.nStates) : DecidableEq (d.Act1 s) :=
+  inferInstanceAs (DecidableEq ↥(d.keys1 s))
 
-@[simp]
-theorem ModelData.mem_enabled2 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a2 : Fin d.nAct2) : a2 ∈ d.enabled2 hs s ↔ (a2 : ℕ) ∈ d.keys2 s := by
-  simp only [ModelData.enabled2, Finset.mem_attachFin]
+instance (d : ModelData) (s : Fin d.nStates) : DecidableEq (d.Act2 s) :=
+  inferInstanceAs (DecidableEq ↥(d.keys2 s))
 
-/-- The padded representative of `a1`, back in `Fin d.nAct1`. -/
-def ModelData.padFin1 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) (a1 : Fin d.nAct1) :
-    Fin d.nAct1 :=
-  ⟨d.pad1 s a1, d.keys1_lt hs s _ (d.pad1_mem_keys1 s a1)⟩
+instance (d : ModelData) (s : Fin d.nStates) : Nonempty (d.Act1 s) :=
+  (d.exists_mem_keys1 s).elim fun a h => ⟨Subtype.mk a h⟩
 
-/-- The column player's. -/
-def ModelData.padFin2 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) (a2 : Fin d.nAct2) :
-    Fin d.nAct2 :=
-  ⟨d.pad2 s a2, d.keys2_lt hs s _ (d.pad2_mem_keys2 s a2)⟩
+instance (d : ModelData) (s : Fin d.nStates) : Nonempty (d.Act2 s) :=
+  (d.exists_mem_keys2 s).elim fun a h => ⟨Subtype.mk a h⟩
 
-@[simp]
-theorem ModelData.padFin1_mem (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a1 : Fin d.nAct1) : d.padFin1 hs s a1 ∈ d.enabled1 hs s := by
-  rw [ModelData.mem_enabled1]
-  exact d.pad1_mem_keys1 s a1
-
-@[simp]
-theorem ModelData.padFin2_mem (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a2 : Fin d.nAct2) : d.padFin2 hs s a2 ∈ d.enabled2 hs s := by
-  rw [ModelData.mem_enabled2]
-  exact d.pad2_mem_keys2 s a2
-
-/-- `padFin1` is the identity on enabled actions. -/
-theorem ModelData.padFin1_eq_self (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    {a1 : Fin d.nAct1} (h : a1 ∈ d.enabled1 hs s) : d.padFin1 hs s a1 = a1 := by
-  rw [ModelData.mem_enabled1] at h
-  exact Fin.ext (d.pad1_eq_self h)
-
-/-- The column-side mirror. -/
-theorem ModelData.padFin2_eq_self (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    {a2 : Fin d.nAct2} (h : a2 ∈ d.enabled2 hs s) : d.padFin2 hs s a2 = a2 := by
-  rw [ModelData.mem_enabled2] at h
-  exact Fin.ext (d.pad2_eq_self h)
-
-/-- Padding invariance at the `Fin` level, which is the form the transfer lemmas use. -/
-theorem ModelData.transAt_padFin (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a1 : Fin d.nAct1) (a2 : Fin d.nAct2) :
-    d.transAt s (d.padFin1 hs s a1) (d.padFin2 hs s a2) = d.transAt s a1 a2 :=
-  d.transAt_pad s a1 a2
-
-/-! ### Padding one coordinate at a time
-
-`transAt_pad` pads both coordinates. The qualitative operators need each separately, because `A`
-varies its row action with the column action fixed and `B` does the reverse. Both hold because
-`transAt` pads the two coordinates independently and each padding is idempotent. The support-level
-versions, `supportOf_padFin1` and `supportOf_padFin2`, are with `supportOf` below. -/
-
-/-- Padding the row action alone leaves the transition alone. -/
-theorem ModelData.transAt_pad1 (d : ModelData) (s a1 a2 : ℕ) :
-    d.transAt s (d.pad1 s a1) a2 = d.transAt s a1 a2 := by
-  unfold ModelData.transAt
-  rw [d.pad1_idem s a1]
-
-/-- And the column action alone. -/
-theorem ModelData.transAt_pad2 (d : ModelData) (s a1 a2 : ℕ) :
-    d.transAt s a1 (d.pad2 s a2) = d.transAt s a1 a2 := by
-  unfold ModelData.transAt
-  rw [d.pad2_idem s a2]
-
-
-/-! ### The quantifier swap
-
-`Pre1` has the shape `∃ a1, ∀ a2, P a1 a2` over the *global* action namespaces. This says such a
-quantifier pair may be restricted to a state's own enabled actions, provided `P` cannot tell a joint
-action from its padded representative -- which `supportOf_padFin` supplies whenever `P` factors
-through the support.
-
-The argument is that `pad` is a retraction onto the enabled set. Forwards, a witness `a1` is
-replaced by `padFin1 a1`, which is enabled and which `P` cannot distinguish from it, and an enabled
-`a2` is its own representative. Backwards, an enabled witness serves unchanged, and an arbitrary
-`a2` is handled by its representative, which is enabled.
-
-`Comp/ModelDataQualitative.lean`'s `pre1Tr_eq` is the instance. `A` and `B` are each a single
-quantifier with a set-valued parameter and do not have this shape; they are narrowed there through
-pad-saturation instead. -/
-
-/-- Restricting `∃ a1, ∀ a2` to the actions a state actually enables. -/
-theorem ModelData.exists_forall_enabled_iff (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (P : Fin d.nAct1 → Fin d.nAct2 → Prop)
-    (hP : ∀ a1 a2, P (d.padFin1 hs s a1) (d.padFin2 hs s a2) ↔ P a1 a2) :
-    (∃ a1, ∀ a2, P a1 a2) ↔ (∃ a1 ∈ d.enabled1 hs s, ∀ a2 ∈ d.enabled2 hs s, P a1 a2) := by
-  constructor
-  · rintro ⟨a1, ha1⟩
-    refine ⟨d.padFin1 hs s a1, d.padFin1_mem hs s a1, fun a2 ha2 => ?_⟩
-    have h2 := d.padFin2_eq_self hs s ha2
-    have hgot := (hP a1 a2).mpr (ha1 a2)
-    rwa [h2] at hgot
-  · rintro ⟨a1, hm1, ha1⟩
-    refine ⟨a1, fun a2 => ?_⟩
-    have hgot := ha1 (d.padFin2 hs s a2) (d.padFin2_mem hs s a2)
-    have hiff := hP a1 a2
-    rw [d.padFin1_eq_self hs s hm1] at hiff
-    exact hiff.mp hgot
-
-/-! ## The game a model denotes -/
-
-/-- The rational game a `ModelData` denotes. Total by construction; whether it is a *game* is
-    `WellFormed`'s business. Terminal states self-loop and disabled actions are padded, both inside
-    `transAt`. -/
-def ModelData.toCsgQ (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2] :
-    CsgQ (Fin d.nStates) (Fin d.nAct1) (Fin d.nAct2) where
-  K s a1 a2 := denseOf d.nStates (d.transAt s a1 a2).dist
-  r s a1 a2 := (d.stateAt s).rew + (d.transAt s a1 a2).rew
+/-- **The game a model denotes.** A table of numbers, like any `CsgQ`: that it is a game is
+    `WellFormed`'s business. A terminal state's self-loop is supplied by `transOf`. -/
+def ModelData.toCsgQ (d : ModelData) : CsgQ (Fin d.nStates) d.Act1 d.Act2 where
+  K s a1 a2 := denseOf d.nStates (d.transAt s a1.1 a2.1).dist
+  r s a1 a2 := (d.stateAt s).rew + (d.transAt s a1.1 a2.1).rew
 
 /-- The kernel entry, unfolded. -/
 @[simp]
-theorem ModelData.toCsgQ_K (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2]
-    (s : Fin d.nStates) (a1 : Fin d.nAct1) (a2 : Fin d.nAct2) (s' : Fin d.nStates) :
-    d.toCsgQ.K s a1 a2 s' = denseOf d.nStates (d.transAt s a1 a2).dist s' := rfl
+theorem ModelData.toCsgQ_K (d : ModelData) (s : Fin d.nStates) (a1 : d.Act1 s) (a2 : d.Act2 s)
+    (s' : Fin d.nStates) :
+    d.toCsgQ.K s a1 a2 s' = denseOf d.nStates (d.transAt s a1.1 a2.1).dist s' := rfl
 
 /-- The reward decomposition, by definition: what `CSG.r` folds into one number. -/
-theorem ModelData.r_eq (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2]
-    (s : Fin d.nStates) (a1 : Fin d.nAct1) (a2 : Fin d.nAct2) :
-    d.toCsgQ.r s a1 a2 = (d.stateAt s).rew + (d.transAt s a1 a2).rew := rfl
+theorem ModelData.r_eq (d : ModelData) (s : Fin d.nStates) (a1 : d.Act1 s) (a2 : d.Act2 s) :
+    d.toCsgQ.r s a1 a2 = (d.stateAt s).rew + (d.transAt s a1.1 a2.1).rew := rfl
 
 /-! ## The fast support -/
 
-/-- **The successors of a state/action triple**, read off the padded transition's row rather than
-    found by scanning the states. -/
-def ModelData.supportOf (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) (a1 : Fin d.nAct1)
-    (a2 : Fin d.nAct2) : Finset (Fin d.nStates) :=
-  Finset.attachFin (keysNat (d.transAt s a1 a2).dist)
-    (keysNat_lt _ (d.inRange_transAt hs s a1 a2))
-
-/-- The support is padding-invariant -- the statement the quantifier swap consumes. -/
-theorem ModelData.supportOf_padFin (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a1 : Fin d.nAct1) (a2 : Fin d.nAct2) :
-    d.supportOf hs s (d.padFin1 hs s a1) (d.padFin2 hs s a2) = d.supportOf hs s a1 a2 := by
-  unfold ModelData.supportOf
-  simp only [ModelData.transAt_padFin]
-
-/-- The support does not see a row action's padding. Stated with `padFin1` on the left so that it
-    rewrites in the direction the operator proofs need. -/
-theorem ModelData.supportOf_padFin1 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a1 : Fin d.nAct1) (a2 : Fin d.nAct2) :
-    d.supportOf hs s (d.padFin1 hs s a1) a2 = d.supportOf hs s a1 a2 := by
-  unfold ModelData.supportOf
-  simp only [ModelData.padFin1, ModelData.transAt_pad1]
-
-/-- Nor a column action's. -/
-theorem ModelData.supportOf_padFin2 (d : ModelData) (hs : d.Shape) (s : Fin d.nStates)
-    (a1 : Fin d.nAct1) (a2 : Fin d.nAct2) :
-    d.supportOf hs s a1 (d.padFin2 hs s a2) = d.supportOf hs s a1 a2 := by
-  unfold ModelData.supportOf
-  simp only [ModelData.padFin2, ModelData.transAt_pad2]
+/-- **The successors of a joint action**, read off its transition's row rather than found by
+    scanning the states. -/
+def ModelData.supportOf (d : ModelData) (hs : d.Shape) (s : Fin d.nStates) (a1 : d.Act1 s)
+    (a2 : d.Act2 s) : Finset (Fin d.nStates) :=
+  Finset.attachFin (keysNat (d.transAt s a1.1 a2.1).dist)
+    (keysNat_lt _ (d.inRange_transAt hs s a1.2 a2.2))
 
 /-- **The bridge, and the quarantine.** `Comp/Qualitative.lean`'s `supportF` -- a filter over
-    every state, with a rational disequality in it -- is the padded transition's own key set.
+    every state, with a rational disequality in it -- is the transition's own key set.
 
     Computing a support costs the row's length instead of the state count; and nothing above this
     line touches a weight at all, since `supportOf` is built from `keysNat`, which is `ℕ` data. So
@@ -736,32 +549,34 @@ theorem ModelData.supportOf_padFin2 (d : ModelData) (hs : d.Shape) (s : Fin d.nS
     much as evaluate. That is the job `Comp/HideOrRunQ.lean` and `Comp/SafetyChainQ.lean` each do by
     hand for their own game; this one holds for any model, and the three `ℚ` conditions it rests on
     are proved once per model. -/
-theorem ModelData.supportF_eq (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2]
-    (hs : d.Shape) (hnn : d.Nonneg) (hnz : d.Nonzero) (s : Fin d.nStates) (a1 : Fin d.nAct1)
-    (a2 : Fin d.nAct2) :
+theorem ModelData.supportF_eq (d : ModelData) (hs : d.Shape) (hnn : d.Nonneg) (hnz : d.Nonzero)
+    (s : Fin d.nStates) (a1 : d.Act1 s) (a2 : d.Act2 s) :
     d.toCsgQ.supportF s a1 a2 = d.supportOf hs s a1 a2 := by
-  have hmem := d.transAt_mem hs s a1 a2
+  have hmem := d.transAt_mem hs s a1.2 a2.2
   ext s'
   rw [CsgQ.mem_supportF, ModelData.toCsgQ_K,
     denseOf_ne_zero_iff d.nStates _ s' (hnn s _ hmem) (hnz s _ hmem)]
   simp [ModelData.supportOf]
 
+/-- The successors of the joint action `(a1, a2)` at `s`, by action number and with no validity
+    hypothesis: the states among the keys of the transition `transAt` returns. For `#eval`. -/
+def ModelData.succTable (d : ModelData) (s : Fin d.nStates) (a1 a2 : ℕ) :
+    Finset (Fin d.nStates) :=
+  Finset.univ.filter fun s' => (s' : ℕ) ∈ keysNat (d.transAt s a1 a2).dist
+
 /-! ## Well-formedness -/
 
 /-- **The payoff.** The structural conditions and the stochastic one give a well-formed game. Split
     deliberately: `Shape` is pure `ℕ` and goes by `decide`, and only `Stochastic` costs rational
-    arithmetic.
-
-    Note how little the totality of the kernel costs here. `Stochastic` is a property of the
-    transitions a model declares -- checkable one at a time as it is built -- and the pairs the
-    model does *not* declare inherit it, because padding sends each of them to a declared
-    transition (`transAt_mem`) and a terminal state's self-loop carries weight `1`. -/
-theorem ModelData.wellFormed (d : ModelData) [NeZero d.nAct1] [NeZero d.nAct2]
-    (hs : d.Shape) (h2 : d.Stochastic) : d.toCsgQ.WellFormed := by
-  refine ⟨fun s a1 a2 s' => ?_, fun s a1 a2 => ?_⟩
-  · exact denseOf_nonneg _ _ s' (h2 s _ (d.transAt_mem hs s a1 a2)).1
-  · change ∑ s' : Fin d.nStates, denseOf d.nStates (d.transAt s a1 a2).dist s' = 1
-    rw [sum_denseOf d.nStates _ (d.inRange_transAt hs s a1 a2)]
-    exact (h2 s _ (d.transAt_mem hs s a1 a2)).2
+    arithmetic. `Stochastic` is a property of the transitions a model declares, checkable one at a
+    time as it is built, and those are all the game has (`transAt_mem`); a terminal state's
+    self-loop carries weight `1`. -/
+theorem ModelData.wellFormed (d : ModelData) (hs : d.Shape) (h2 : d.Stochastic) :
+    d.toCsgQ.WellFormed := by
+  refine And.intro (fun s a1 a2 s' => ?_) fun s a1 a2 => ?_
+  · exact denseOf_nonneg _ _ s' (h2 s _ (d.transAt_mem hs s a1.2 a2.2)).1
+  · change ∑ s' : Fin d.nStates, denseOf d.nStates (d.transAt s a1.1 a2.1).dist s' = 1
+    rw [sum_denseOf d.nStates _ (d.inRange_transAt hs s a1.2 a2.2)]
+    exact (h2 s _ (d.transAt_mem hs s a1.2 a2.2)).2
 
 end Comp

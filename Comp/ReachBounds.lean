@@ -48,15 +48,16 @@ namespace CsgQ
 
 section Stage
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-- At a non-goal state, an upper certificate on the rational stage game bounds the operator's
     value there from above. The one-sided form of `reachOp_coe_of_valueCert`. -/
 theorem reachOp_coe_le_of_upperCert (G : CsgQ S A1 A2) (h : G.WellFormed)
     (hr0 : ∀ s a1 a2, G.r s a1 a2 = 0) (goal : S → Prop) [DecidablePred goal]
     (v : S → ℚ) (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) {s : S} {t : ℚ}
-    {p : A1 → ℚ} (hs : ¬ goal s) (hc : (G.reachGameQ s v).UpperCert t p) :
+    {p : A1 s → ℚ} (hs : ¬ goal s) (hc : (G.reachGameQ s v).UpperCert t p) :
     ((((G.toCSG h).reachOp goal (toCSG_r_zero G h hr0)) (castIcc v h0 h1) s : ℝ))
       ≤ ((t : ℚ) : ℝ) := by
   rw [CSG.reachOp_coe, ite_eq_right hs, reachGameQ_stageValue G h hr0 s v h0 h1]
@@ -67,7 +68,7 @@ theorem reachOp_coe_le_of_upperCert (G : CsgQ S A1 A2) (h : G.WellFormed)
 theorem le_reachOp_coe_of_lowerCert (G : CsgQ S A1 A2) (h : G.WellFormed)
     (hr0 : ∀ s a1 a2, G.r s a1 a2 = 0) (goal : S → Prop) [DecidablePred goal]
     (v : S → ℚ) (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) {s : S} {t : ℚ}
-    {q : A2 → ℚ} (hs : ¬ goal s) (hc : (G.reachGameQ s v).LowerCert t q) :
+    {q : A2 s → ℚ} (hs : ¬ goal s) (hc : (G.reachGameQ s v).LowerCert t q) :
     ((t : ℚ) : ℝ)
       ≤ ((((G.toCSG h).reachOp goal (toCSG_r_zero G h hr0)) (castIcc v h0 h1) s : ℝ)) := by
   rw [CSG.reachOp_coe, ite_eq_right hs, reachGameQ_stageValue G h hr0 s v h0 h1]
@@ -75,18 +76,19 @@ theorem le_reachOp_coe_of_lowerCert (G : CsgQ S A1 A2) (h : G.WellFormed)
 
 end Stage
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq S] [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S] [DecidableEq S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-! ## The two checks -/
 
 /-- **A lower step.** `w` lies in `[0, 1]`, and at every state off the target the column strategy
     `q s` secures at least `w s` in the reachability stage game against `v`. Nothing is asked at a
     target state beyond the bounds, the operator being `1` there. -/
-def ReachLower (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (q : S → A2 → ℚ) : Prop :=
+def ReachLower (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (q : ∀ s, A2 s → ℚ) : Prop :=
   ∀ s, 0 ≤ w s ∧ w s ≤ 1 ∧ (s ∉ target → (G.reachGameQ s v).LowerCert (w s) (q s))
 
-instance (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (q : S → A2 → ℚ) :
+instance (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (q : ∀ s, A2 s → ℚ) :
     Decidable (G.ReachLower target v w q) := by
   unfold ReachLower
   infer_instance
@@ -94,18 +96,18 @@ instance (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (q : S → A2 
 /-- **An upper step.** `w` lies in `[0, 1]` and is `1` on the target, and at every other state the
     row strategy `p s` holds every column to at most `w s` in the reachability stage game against
     `v`. With `v = w` this says that the vector is a pre-fixed point of the operator. -/
-def ReachUpper (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (p : S → A1 → ℚ) : Prop :=
+def ReachUpper (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (p : ∀ s, A1 s → ℚ) : Prop :=
   ∀ s, 0 ≤ w s ∧ w s ≤ 1 ∧ (s ∈ target → w s = 1) ∧
     (s ∉ target → (G.reachGameQ s v).UpperCert (w s) (p s))
 
-instance (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (p : S → A1 → ℚ) :
+instance (G : CsgQ S A1 A2) (target : Finset S) (v w : S → ℚ) (p : ∀ s, A1 s → ℚ) :
     Decidable (G.ReachUpper target v w p) := by
   unfold ReachUpper
   infer_instance
 
 /-- A checked lower step lies below the operator's output, as vectors of the carrier. -/
 theorem le_reachOp_of_reachLower (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) {v w : S → ℚ} {q : S → A2 → ℚ}
+    (target : Finset S) {v w : S → ℚ} {q : ∀ s, A2 s → ℚ}
     (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) (k0 : ∀ s, 0 ≤ w s) (k1 : ∀ s, w s ≤ 1)
     (hstep : G.ReachLower target v w q) :
     castIcc w k0 k1
@@ -118,7 +120,7 @@ theorem le_reachOp_of_reachLower (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.
 
 /-- A checked upper step lies above the operator's output, as vectors of the carrier. -/
 theorem reachOp_le_of_reachUpper (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) {v w : S → ℚ} {p : S → A1 → ℚ}
+    (target : Finset S) {v w : S → ℚ} {p : ∀ s, A1 s → ℚ}
     (h0 : ∀ s, 0 ≤ v s) (h1 : ∀ s, v s ≤ 1) (k0 : ∀ s, 0 ≤ w s) (k1 : ∀ s, w s ≤ 1)
     (hstep : G.ReachUpper target v w p) :
     ((G.toCSG h).reachOp (· ∈ target) (toCSG_r_zero G h hrf)) (castIcc v h0 h1)
@@ -136,7 +138,7 @@ theorem reachOp_le_of_reachUpper (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.
     passes `ReachLower`, then `vs n` is below the reachability value. Induction on `n` with
     `OrderHom.le_lfp_of_le_step`; the bounds on each vector are read off its own step. -/
 theorem le_lfp_of_lowers (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) (vs : ℕ → S → ℚ) (qs : ℕ → S → A2 → ℚ) (n : ℕ)
+    (target : Finset S) (vs : ℕ → S → ℚ) (qs : ℕ → ∀ s, A2 s → ℚ) (n : ℕ)
     (h0 : ∀ s, 0 ≤ vs 0 s) (h1 : ∀ s, vs 0 s ≤ 1)
     (hstart : castIcc (vs 0) h0 h1
       ≤ ((G.toCSG h).reachOp (· ∈ target) (toCSG_r_zero G h hrf)).lfp)
@@ -157,7 +159,7 @@ theorem le_lfp_of_lowers (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFr
 /-- **A pre-fixed vector is above the reachability value.** `ReachUpper` from `u` to `u` says the
     operator maps `u` below itself, and `OrderHom.lfp_le` concludes. -/
 theorem lfp_le_of_reachUpper (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) {u : S → ℚ} {p : S → A1 → ℚ} (hu : G.ReachUpper target u u p) :
+    (target : Finset S) {u : S → ℚ} {p : ∀ s, A1 s → ℚ} (hu : G.ReachUpper target u u p) :
     ∃ (k0 : ∀ s, 0 ≤ u s) (k1 : ∀ s, u s ≤ 1),
       ((G.toCSG h).reachOp (· ∈ target) (toCSG_r_zero G h hrf)).lfp ≤ castIcc u k0 k1 := by
   have k0 : ∀ s, 0 ≤ u s := fun s => (hu s).1
@@ -171,8 +173,8 @@ theorem lfp_le_of_reachUpper (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.Rewa
     Then the interval `[lo n, hi]` answers `Objective.reach target`. The lower run carries column
     strategies only and the upper vector row strategies only. -/
 theorem answers_reach_of_bounds (G : CsgQ S A1 A2) (h : G.WellFormed) (hrf : G.RewardFree)
-    (target : Finset S) (lo : ℕ → S → ℚ) (lq : ℕ → S → A2 → ℚ) (n : ℕ)
-    (hi : S → ℚ) (up : S → A1 → ℚ)
+    (target : Finset S) (lo : ℕ → S → ℚ) (lq : ℕ → ∀ s, A2 s → ℚ) (n : ℕ)
+    (hi : S → ℚ) (up : ∀ s, A1 s → ℚ)
     (hlo0 : ∀ s, lo 0 s = 0)
     (hlo : ∀ k < n, G.ReachLower target (lo k) (lo (k + 1)) (lq k))
     (hhi : G.ReachUpper target hi hi up) :

@@ -75,8 +75,9 @@ open Csg
 
 namespace DiscountedCsgQ
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-- **The usable per-state step.** A value certificate on the rational stage game at `s` pins the
     real Shapley operator's value there. Same conclusion as `Comp/Shapley.lean`'s
@@ -84,7 +85,7 @@ variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [
     discharge -- rather than on the search having returned, which only `native_decide` could
     establish. -/
 theorem shapley_eq_of_valueCert (G : DiscountedCsgQ S A1 A2) (h : G.WellFormed)
-    {v : S → ℚ} {s : S} {t : ℚ} {p : A1 → ℚ} {q : A2 → ℚ}
+    {v : S → ℚ} {s : S} {t : ℚ} {p : A1 s → ℚ} {q : A2 s → ℚ}
     (hc : (G.shapleyGameQ s v).ValueCert t p q) :
     (G.toDiscountedCSG h).shapley (fun s' => ((v s' : ℚ) : ℝ)) s = ((t : ℚ) : ℝ) := by
   change ((G.toDiscountedCSG h).shapleyGame s (fun s' => ((v s' : ℚ) : ℝ))).value = ((t : ℚ) : ℝ)
@@ -99,17 +100,19 @@ proofs -- they are how the literals a certificate mentions get discovered in the
 
 /-- One Shapley step, tabulated: the value the search reports at each listed state, or `none` where
     it found nothing. `#eval` this to watch a run converge. -/
-def stepValues (G : DiscountedCsgQ S A1 A2) (Ss : List S) (As1 : List A1) (As2 : List A2)
+def stepValues (G : DiscountedCsgQ S A1 A2) (Ss : List S)
+    (As1 : ∀ s, List (A1 s)) (As2 : ∀ s, List (A2 s))
     (v : S → ℚ) : List (Option ℚ) :=
-  Ss.map fun s => ((G.shapleyGameQ s v).findValueCert As1 As2).map fun c => c.1
+  Ss.map fun s => ((G.shapleyGameQ s v).findValueCert (As1 s) (As2 s)).map fun c => c.1
 
 /-- One Shapley step with its witnesses: the value and both optimal strategies at each listed
     state, the strategies tabulated over the action lists because `#eval` cannot print a function.
     This is the output to copy into a `ValueCert`. -/
-def stepWitnesses (G : DiscountedCsgQ S A1 A2) (Ss : List S) (As1 : List A1) (As2 : List A2)
+def stepWitnesses (G : DiscountedCsgQ S A1 A2) (Ss : List S)
+    (As1 : ∀ s, List (A1 s)) (As2 : ∀ s, List (A2 s))
     (v : S → ℚ) : List (Option (ℚ × List ℚ × List ℚ)) :=
-  Ss.map fun s => ((G.shapleyGameQ s v).findValueCert As1 As2).map fun c =>
-    (c.1, As1.map c.2.1, As2.map c.2.2)
+  Ss.map fun s => ((G.shapleyGameQ s v).findValueCert (As1 s) (As2 s)).map fun c =>
+    (c.1, (As1 s).map c.2.1, (As2 s).map c.2.2)
 
 /-- **The exact route, when it is available.** A rational vector that the Shapley operator fixes
     *is* the game's value -- no error term. The operator is a contraction

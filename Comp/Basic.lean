@@ -64,8 +64,9 @@ namespace Comp
 
 open Csg
 
-variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [Nonempty A2]
-  [DecidableEq A1] [DecidableEq A2]
+variable {S : Type*} {A1 A2 : S → Type*} [Fintype S]
+  [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+  [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)]
 
 /-- A concurrent stochastic game with rational data. Mirrors `Csg.CSG`'s binders exactly, with `ℚ`
     in place of `ℝ` and a bare rational kernel in place of a `PMF`.
@@ -73,18 +74,20 @@ variable {S A1 A2 : Type*} [Fintype S] [Fintype A1] [Fintype A2] [Nonempty A1] [
     Deliberately carries no well-formedness proof: that is `WellFormed` below, a decidable
     predicate. A `CsgQ` on its own is just a table of numbers, which is what makes it safe to build
     one from any source. -/
-structure CsgQ (S A1 A2 : Type*) [Fintype S] [Fintype A1] [Fintype A2]
-    [Nonempty A1] [Nonempty A2] [DecidableEq A1] [DecidableEq A2] where
+structure CsgQ (S : Type*) (A1 A2 : S → Type*) [Fintype S]
+    [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+    [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)] where
   /-- Transition weights: `K s a1 a2 s'` is the rational probability of moving to `s'`. Required to
       be a distribution by `WellFormed`, not by construction. -/
-  K : S → A1 → A2 → S → ℚ
+  K : ∀ s, A1 s → A2 s → S → ℚ
   /-- Reward for the joint action, paid by the row player to the column player, as in `CSG.r`. -/
-  r : S → A1 → A2 → ℚ
+  r : ∀ s, A1 s → A2 s → ℚ
 
 /-- A `CsgQ` together with a rational discount factor. Mirrors `Csg.DiscountedCSG`'s relationship to
     `Csg.CSG`, including using `extends` so that nothing about the underlying game is duplicated. -/
-structure DiscountedCsgQ (S A1 A2 : Type*) [Fintype S] [Fintype A1] [Fintype A2]
-    [Nonempty A1] [Nonempty A2] [DecidableEq A1] [DecidableEq A2] extends CsgQ S A1 A2 where
+structure DiscountedCsgQ (S : Type*) (A1 A2 : S → Type*) [Fintype S]
+    [∀ s, Fintype (A1 s)] [∀ s, Fintype (A2 s)] [∀ s, Nonempty (A1 s)] [∀ s, Nonempty (A2 s)]
+    [∀ s, DecidableEq (A1 s)] [∀ s, DecidableEq (A2 s)] extends CsgQ S A1 A2 where
   /-- Discount factor. Required to lie in `[0, 1)` by `WellFormed`. -/
   l : ℚ
 
@@ -106,13 +109,14 @@ instance (G : CsgQ S A1 A2) : Decidable G.WellFormed := by
 
 /-- Each kernel entry, cast to `ℝ`, is nonnegative. The `ℝ`-side form of `WellFormed`'s first
     half, in the shape `PMF.ofFintype` and `ENNReal.toReal_ofReal` want it. -/
-theorem K_cast_nonneg {G : CsgQ S A1 A2} (h : G.WellFormed) (s : S) (a1 : A1) (a2 : A2) (s' : S) :
+theorem K_cast_nonneg {G : CsgQ S A1 A2} (h : G.WellFormed) (s : S) (a1 : A1 s) (a2 : A2 s)
+    (s' : S) :
     (0 : ℝ) ≤ ((G.K s a1 a2 s' : ℚ) : ℝ) := by
   exact_mod_cast h.1 s a1 a2 s'
 
 /-- Each kernel row, cast to `ℝ`, still sums to one. Proved by moving the cast across the finite
     sum with `push_cast` rather than by naming a specific `Rat.cast_sum`-style lemma. -/
-theorem sum_K_cast_eq_one {G : CsgQ S A1 A2} (h : G.WellFormed) (s : S) (a1 : A1) (a2 : A2) :
+theorem sum_K_cast_eq_one {G : CsgQ S A1 A2} (h : G.WellFormed) (s : S) (a1 : A1 s) (a2 : A2 s) :
     ∑ s' : S, ((G.K s a1 a2 s' : ℚ) : ℝ) = 1 := by
   have hq : ((∑ s' : S, G.K s a1 a2 s' : ℚ) : ℝ) = ((1 : ℚ) : ℝ) := by rw [h.2 s a1 a2]
   push_cast at hq
@@ -121,7 +125,7 @@ theorem sum_K_cast_eq_one {G : CsgQ S A1 A2} (h : G.WellFormed) (s : S) (a1 : A1
 /-- One kernel row as a `PMF`, which is the form `CSG` wants its transitions in. Same
     `PMF.ofFintype` construction `Mdp/RecyclingRobot.lean`'s `searchPMF` uses, with the masses
     coming from the rational table instead of a literal. -/
-noncomputable def toPMF (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1) (a2 : A2) :
+noncomputable def toPMF (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1 s) (a2 : A2 s) :
     PMF S :=
   PMF.ofFintype (fun s' => ENNReal.ofReal ((G.K s a1 a2 s' : ℚ) : ℝ)) (by
     rw [← ENNReal.ofReal_sum_of_nonneg fun s' _ => K_cast_nonneg h s a1 a2 s',
@@ -131,7 +135,8 @@ noncomputable def toPMF (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1) 
     `ℝ`, is exactly the cast of the rational entry -- so the round trip through `ENNReal` loses
     nothing. Every later statement relating a rational computation to its real-valued specification
     goes through this, and none of them unfolds `PMF` again. -/
-theorem toPMF_toReal (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1) (a2 : A2) (s' : S) :
+theorem toPMF_toReal (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1 s) (a2 : A2 s)
+    (s' : S) :
     (G.toPMF h s a1 a2 s').toReal = ((G.K s a1 a2 s' : ℚ) : ℝ) := by
   unfold toPMF
   rw [PMF.ofFintype_apply]
@@ -146,14 +151,14 @@ noncomputable def toCSG (G : CsgQ S A1 A2) (h : G.WellFormed) : CSG S A1 A2 wher
 
 /-- One-step expectation, rationally: the computable counterpart of `CSG.expect`. Written as a plain
     `Finset` sum over `ℚ`, so it is both `#eval`-able and usable inside `decide`. -/
-def expectQ (G : CsgQ S A1 A2) (s : S) (a1 : A1) (a2 : A2) (v : S → ℚ) : ℚ :=
+def expectQ (G : CsgQ S A1 A2) (s : S) (a1 : A1 s) (a2 : A2 s) (v : S → ℚ) : ℚ :=
   ∑ s', G.K s a1 a2 s' * v s'
 
 /-- **The second of the two bridge lemmas.** `CSG.expect` of a cast continuation is the cast of
     `expectQ` -- the rational one-step computation agrees with the real-valued specification on the
     nose, with no error term. Together with `toPMF_toReal` this is everything the rest of `Comp/`
     needs about the transition structure. -/
-theorem expect_toCSG (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1) (a2 : A2)
+theorem expect_toCSG (G : CsgQ S A1 A2) (h : G.WellFormed) (s : S) (a1 : A1 s) (a2 : A2 s)
     (v : S → ℚ) :
     (G.toCSG h).expect s a1 a2 (fun s' => ((v s' : ℚ) : ℝ))
       = ((G.expectQ s a1 a2 v : ℚ) : ℝ) := by

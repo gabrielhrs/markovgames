@@ -149,7 +149,7 @@ noncomputable def cbK : CBState → RowMove → ColMove → PMF CBState
 noncomputable def cbR : CBState → RowMove → ColMove → ℝ := fun _ _ _ => 0
 
 /-- Fig. 1, as a `CSG`. -/
-noncomputable def cbCSG : CSG CBState RowMove ColMove where
+noncomputable def cbCSG : CSG CBState (fun _ => RowMove) (fun _ => ColMove) where
   K := cbK
   r := cbR
 
